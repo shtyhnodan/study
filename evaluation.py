@@ -30,14 +30,20 @@ sys.path.append(up(os.path.abspath(__file__)))
 from models.encoder_decoder import EncoderDecoder
 
 sys.path.append(os.path.join(up(up(os.path.abspath(__file__))), 'utils'))
-# from dataset import MADOS, bands_mean, bands_std
 from dataset.mados_numpy import MADOSNumpy as MADOS, bands_mean, bands_std
-# from test_time_aug import TTA
 from utils.metrics import Evaluation, confusion_matrix
 from utils.assets import labels, bool_flag
+from models.registry import MODELS
+from pathlib import Path
 
 root_path = up(up(os.path.abspath(__file__)))
+MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
 
+if not os.path.exists(os.path.join(root_path, "logs")):
+    os.makedirs(os.path.join(root_path, "logs"))
+if not os.path.isfile(os.path.join(root_path, "logs", "evaluating_marinext.log")):
+    with open(os.path.join(root_path, "logs", "evaluating_marinext.log"), "w") as f:
+        pass
 logging.basicConfig(filename=os.path.join(root_path, 'logs','evaluating_marinext.log'), filemode='a',level=logging.INFO, format='%(name)s - %(levelname)s - %(message)s')
 logging.info('*'*10)
 
@@ -121,10 +127,6 @@ def main(options):
 
     with torch.no_grad():
         for (image, target) in tqdm(test_loader, desc="testing"):
-
-            # if options['test_time_augmentations'] and options['batch']==1: # Only with batch = 1
-            #     image = TTA(image)
-
             image = image.to(device)
             target = target.to(device)
 
@@ -139,13 +141,6 @@ def main(options):
                 # Accuracy metrics only on annotated pixels
                 probs = torch.nn.functional.softmax(logits, dim=1)
                 predictions = probs.argmax(1)
-
-                # if options['test_time_augmentations'] and options['batch']==1: # Only with batch = 1
-                #     predictions = TTA(predictions, reverse_aggregation = True)
-
-                all_predictions.append(predictions)
-            all_predictions = torch.cat(all_predictions)
-            all_predictions = torch.mode(all_predictions, dim=0, keepdim=True)[0]
 
             predictions = predictions.reshape(-1)
             target = target.reshape(-1)
@@ -245,9 +240,6 @@ def main(options):
 
                             image = image.unsqueeze(0)
 
-                            # if options['test_time_augmentations']:
-                            #     image = TTA(image)
-
                             # Image to Cuda if exist
                             image = image.to(device)
 
@@ -257,18 +249,8 @@ def main(options):
                                 logits = model(image)
                                 logits = F.upsample(input=logits, size=(
                                     240, 240), mode='bilinear')
-
                                 predictions = torch.nn.functional.softmax(logits.detach(), dim=1)
-
                                 predictions = predictions.argmax(1)+1
-
-                                # if options['test_time_augmentations']:
-                                #     predictions = TTA(predictions, reverse_aggregation = True)
-                                all_predictions.append(predictions)
-
-                            all_predictions = torch.cat(all_predictions)
-                            all_predictions = torch.mode(all_predictions, dim=0, keepdim=True)[0]
-
                             predictions = predictions.squeeze().cpu().numpy()
                             # Write the mask with georeference
                             dst.write_band(1, predictions.astype(dtype).copy()) # In order to be in the same dtype
@@ -278,7 +260,7 @@ if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
     
-    parser.add_argument('--path', default="/data/datasets/MADOS", help='Path of the images')
+    parser.add_argument("--path", default="./data/MADOS/numpy", help="Path of the images")
     parser.add_argument('--split', default = 'test', type = str, help='Which dataset split (test or val)')
     parser.add_argument('--test_time_augmentations', default= True, type=bool_flag, help='Generate maps and score based on multiple augmented testing samples? (Use batch = 1 !!!) ')
 

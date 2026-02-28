@@ -6,17 +6,8 @@ import torch.nn.functional as F
 from einops.layers.torch import Rearrange
 from timm.layers import DropPath
 
-from models.custom.activations import TReLU
 from models.registry import MODELS
-
-
-def build_act_layer(act_layer) -> nn.Module:
-    if act_layer["type"] == "GELU":
-        return nn.GELU()
-    elif act_layer["type"] == "TReLU":
-        return TReLU(r1=act_layer.get("r1"), r2=act_layer.get("r2"))
-    else:
-        raise NotImplementedError("Module '{}' is not found".format(act_layer["type"]))
+from models.custom.activations import build_act_layer
 
 
 @MODELS.register_module

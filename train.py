@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import argparse
 import ast
 import json
@@ -30,6 +29,8 @@ MODELS.discover(start_path=Path(__file__).parent / "models", package_name="model
 mlflow.set_tracking_uri("file:./mlruns")
 
 root_path = up(os.path.abspath(__file__))
+if not os.path.exists(os.path.join(root_path, "logs")):
+    os.makedirs(os.path.join(root_path, "logs"))
 time_now = str(time())
 logging.basicConfig(
     filename=os.path.join(root_path, "logs", "log_marinext_" + time_now + ".log"),
@@ -116,6 +117,12 @@ def main(options):
     config_name = options["config_name"]
     model = EncoderDecoder(cfg=ModelConfigFabric.create(name=config_name) if config_name else None)
     model.to(device)
+
+    if options["compile_mode"]:
+        print("Compiling model ...")
+        torch.set_float32_matmul_precision('high')
+        model = torch.compile(model, mode=options["compile_mode"])
+        print("OK")
 
     # Load model from specific epoch to continue the training or start the evaluation
     if options["resume_from_epoch"] > 1:
@@ -443,6 +450,7 @@ if __name__ == "__main__":
 
     parser.add_argument("--config_name", default="original", type=str, help="Config name")
     parser.add_argument("--experiment_name", default="Default", type=str, help="Experiment name")
+    parser.add_argument("--compile_mode", default=None, type=str, help="Compile model or not")
 
     args = parser.parse_args()
     options = vars(args)  # convert to ordinary dict
