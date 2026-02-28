@@ -1,0 +1,15 @@
+from torch import nn
+
+from models.custom.activations.trelu import TReLU
+
+
+def build_act_layer(act_layer) -> nn.Module:
+    act_layer_ = act_layer.copy()
+    layer_type = act_layer_.pop("type")
+    try:
+        if layer_type == "TReLU":
+            return TReLU(**act_layer_)
+        else:
+            return getattr(nn, layer_type)(**act_layer_)
+    except Exception:
+        raise NotImplementedError("Module '{}' is not found".format(act_layer["type"]))
