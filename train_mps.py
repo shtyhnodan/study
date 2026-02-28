@@ -78,7 +78,6 @@ def main(options):
 
     # Construct Data loader
     dataset_train = MADOS(options["path"], splits_path, "train")
-    # dataset_val = MADOS(options['path'], splits_path, 'val')
     dataset_val = MADOS(options["path"], splits_path, "test")
 
     train_loader = DataLoader(
@@ -404,10 +403,10 @@ if __name__ == "__main__":
 
     # Optimization
     parser.add_argument("--vscp", type=bool_flag, default=True)
-    parser.add_argument("--label_smoothing", default=0.1, type=float, help="Label smoothing")
+    parser.add_argument("--label_smoothing", default=0.0, type=float, help="Label smoothing")
     parser.add_argument("--clip_grad", default=None, type=float, help="Gradient Cliping")
-    parser.add_argument("--lr", default=1e-2, type=float, help="learning rate")
-    parser.add_argument("--decay", default=1e-4, type=float, help="learning rate decay")
+    parser.add_argument("--lr", default=1e-3, type=float, help="learning rate")
+    parser.add_argument("--decay", default=0, type=float, help="learning rate decay")
     parser.add_argument(
         "--reduce_lr_on_plateau", default=1, type=int, help="reduce learning rate when no increase (0 or 1)"
     )
@@ -447,7 +446,7 @@ if __name__ == "__main__":
     parser.add_argument("--multiprocessing_context", default="spawn", type=str)
     parser.add_argument("--tensorboard", default="tsboard_segm", type=str, help="Name for tensorboard run")
 
-    parser.add_argument("--config_name", default="original-with-trelu", type=str, help="Config name")
+    parser.add_argument("--config_name", default="original", type=str, help="Config name")
     parser.add_argument("--experiment_name", default="Default", type=str, help="Experiment name")
 
     args = parser.parse_args()

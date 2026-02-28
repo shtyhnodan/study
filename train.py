@@ -78,7 +78,6 @@ def main(options):
 
     # Construct Data loader
     dataset_train = MADOS(options["path"], splits_path, "train")
-    # dataset_val = MADOS(options['path'], splits_path, 'val')
     dataset_val = MADOS(options["path"], splits_path, "test")
 
     train_loader = DataLoader(
@@ -403,12 +402,12 @@ if __name__ == "__main__":
     parser.add_argument("--label_smoothing", default=0.0, type=float, help="Label smoothing")
     parser.add_argument("--clip_grad", default=None, type=float, help="Gradient Cliping")
     parser.add_argument("--lr", default=1e-3, type=float, help="learning rate")
-    parser.add_argument("--decay", default=1e-4, type=float, help="learning rate decay")
+    parser.add_argument("--decay", default=0, type=float, help="learning rate decay")
     parser.add_argument(
-        "--reduce_lr_on_plateau", default=0, type=int, help="reduce learning rate when no increase (0 or 1)"
+        "--reduce_lr_on_plateau", default=1, type=int, help="reduce learning rate when no increase (0 or 1)"
     )
-    parser.add_argument("--factor", default=0.1, type=float, help="reduce learning rate factor for lr")
-    parser.add_argument("--patience", default=10, type=int, help="reduce learning rate patience from 1 to epoch_count")
+    parser.add_argument("--factor", default=0.7, type=float, help="reduce learning rate factor for lr")
+    parser.add_argument("--patience", default=5, type=int, help="reduce learning rate patience from 1 to epoch_count")
     parser.add_argument(
         "--lr_steps", default="[30,50,70]", type=str, help="Specify the steps that the lr will be reduced"
     )
