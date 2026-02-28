@@ -3,7 +3,7 @@ from typing import Dict, Optional, Tuple, Union
 import torch
 import torch.nn as nn
 
-from models.custom.activations import TReLU, build_act_layer
+from models.custom.activations import build_act_layer
 from models.custom.norm.fabric import NormFabric
 
 
@@ -50,7 +50,7 @@ class ConvModule(nn.Module):
         bias: Union[bool, str] = "auto",
         conv_cfg: Optional[Dict] = None,
         norm_cfg: Optional[Dict] = None,
-        act_cfg: Optional[Dict] = dict(type="ReLU"),
+        act_cfg: Optional[Dict] = dict(type="ReLU", inplace=True),
         inplace: bool = True,
         with_spectral_norm: bool = False,
         padding_mode: str = "zeros",
@@ -104,11 +104,7 @@ class ConvModule(nn.Module):
 
         # Построение активации
         if self.with_activation:
-            act_cfg_ = act_cfg.copy()
-            if act_type := act_cfg_.get("type"):
-                if act_type not in ["Tanh", "PReLU", "Sigmoid", "GELU"]:
-                    act_cfg_.setdefault("inplace", inplace)
-            self.activate = build_act_layer(act_cfg_)
+            self.activate = build_act_layer(act_cfg)
 
         self.init_weights()
 

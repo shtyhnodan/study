@@ -25,7 +25,7 @@ class BaseDecodeHead(nn.Module, metaclass=ABCMeta):
         dropout_ratio=0.1,
         conv_cfg=None,
         norm_cfg=None,
-        act_cfg=dict(type="ReLU"),
+        act_cfg=dict(type="ReLU", inplace=True),
         in_index=-1,
         input_transform=None,
         loss_decode=None,  # Теперь ожидаем nn.Module или список
