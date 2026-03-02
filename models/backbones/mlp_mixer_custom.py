@@ -6,8 +6,8 @@ import torch.nn.functional as F
 from einops.layers.torch import Rearrange
 from timm.layers import DropPath
 
-from models.registry import MODELS
 from models.custom.activations import build_act_layer
+from models.registry import MODELS
 
 
 @MODELS.register_module
