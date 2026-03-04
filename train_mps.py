@@ -54,19 +54,20 @@ if __name__ == "__main__":
 
     # misc
     parser.add_argument(
-        "--num_workers", default=2, type=int, help="How many cpus for loading data (0 is the main process)"
+        "--num_workers", default=0, type=int, help="How many cpus for loading data (0 is the main process)"
     )
     parser.add_argument("--pin_memory", default=False, type=bool_flag, help="Use pinned memory or not")
     parser.add_argument(
-        "--prefetch_factor", default=2, type=int, help="Number of sample loaded in advance by each worker"
+        "--prefetch_factor", default=None, type=int, help="Number of sample loaded in advance by each worker"
     )
     parser.add_argument(
         "--persistent_workers",
-        default=True,
+        default=False,
         type=bool_flag,
         help="This allows to maintain the workers Dataset instances alive.",
     )
-    parser.add_argument("--multiprocessing_context", default="spawn", type=str)
+    parser.add_argument("--multiprocessing_context", default=None, type=str)
+    # parser.add_argument("--multiprocessing_context", default="spawn", type=str)
     parser.add_argument("--tensorboard", default="tsboard_segm", type=str, help="Name for tensorboard run")
 
     parser.add_argument("--config_name", default="original", type=str, help="Config name")

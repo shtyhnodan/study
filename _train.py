@@ -117,7 +117,9 @@ def main(options, args):
         device_name = "cpu"
 
     config_name = options["config_name"]
-    model = EncoderDecoder(cfg=ModelConfigFabric.create(name=config_name) if config_name else None)
+    cfg = ModelConfigFabric.create(name=config_name)
+    mlflow.log_params(params=cfg)
+    model = EncoderDecoder(cfg=cfg)
     model.to(device)
 
     # Load model from specific epoch to continue the training or start the evaluation

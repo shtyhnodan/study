@@ -4,16 +4,12 @@ from torch import device as torch_device
 from torch import nn
 
 from models.builder import build_model
-from models.configs.fabric import ConfigName, ModelConfigFabric
 
 
 class EncoderDecoder(nn.Module):
-    def __init__(self, cfg: Dict[str, Any] = None):
+    def __init__(self, cfg: Dict[str, Any]):
         super(EncoderDecoder, self).__init__()
-        if cfg is None:
-            cfg = ModelConfigFabric.create(name=ConfigName.MLP_MIXER_HAM_HEAD)
         # model = revert_sync_batchnorm(model)
-
         self.backbone = build_model(cfg.get("backbone"))
         self.decode_head = build_model(cfg.get("decode_head"))
 
