@@ -16,8 +16,8 @@ if __name__ == "__main__":
     parser.add_argument("--path", default="./data/MADOS/numpy", help="Path of the images")
 
     parser.add_argument("--mode", default="train", help="select between train or test ")
-    parser.add_argument("--epochs", default=120, type=int, help="Number of epochs to run")
-    parser.add_argument("--batch", default=32, type=int, help="Batch size")
+    parser.add_argument("--epochs", default=20, type=int, help="Number of epochs to run")
+    parser.add_argument("--batch", default=6, type=int, help="Batch size")
     parser.add_argument("--resume_from_epoch", default=0, type=int, help="load model from previous epoch")
 
     parser.add_argument("--input_channels", default=11, type=int, help="Number of input bands")
@@ -30,14 +30,7 @@ if __name__ == "__main__":
     parser.add_argument("--clip_grad", default=None, type=float, help="Gradient Cliping")
     parser.add_argument("--lr", default=1e-3, type=float, help="learning rate")
     parser.add_argument("--decay", default=0, type=float, help="learning rate decay")
-    parser.add_argument(
-        "--reduce_lr_on_plateau", default=1, type=int, help="reduce learning rate when no increase (0 or 1)"
-    )
-    parser.add_argument("--factor", default=0.7, type=float, help="reduce learning rate factor for lr")
-    parser.add_argument("--patience", default=5, type=int, help="reduce learning rate patience from 1 to epoch_count")
-    parser.add_argument(
-        "--lr_steps", default="[30,50,70]", type=str, help="Specify the steps that the lr will be reduced"
-    )
+    parser.add_argument("--lr_scheduler", default='{"type": "ReduceLROnPlateau", "mode": "min", "factor": 0.7, "patience": 10}', type=str)
 
     # Evaluation/Checkpointing
     parser.add_argument(
@@ -56,7 +49,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--num_workers", default=0, type=int, help="How many cpus for loading data (0 is the main process)"
     )
-    parser.add_argument("--pin_memory", default=True, type=bool_flag, help="Use pinned memory or not")
+    parser.add_argument("--pin_memory", default=False, type=bool_flag, help="Use pinned memory or not")
     parser.add_argument(
         "--prefetch_factor", default=None, type=int, help="Number of sample loaded in advance by each worker"
     )
@@ -70,21 +63,13 @@ if __name__ == "__main__":
 
     parser.add_argument("--config_name", default="original", type=str, help="Config name")
     parser.add_argument("--experiment_name", default="Default", type=str, help="Experiment name")
+    parser.add_argument("--run_name", default="marinext", type=str, help="Experiment name")
     parser.add_argument("--compile_mode", default=None, type=str, help="Compile model or not")
+    parser.add_argument("--multiprocessing_context", default=None, type=str)
+    parser.add_argument("--model_params", default=None, type=str)
 
     args = parser.parse_args()
     options = vars(args)  # convert to ordinary dict
-
-    # lr_steps list or single float
-    lr_steps = ast.literal_eval(options["lr_steps"])
-    if type(lr_steps) is list:
-        pass
-    elif type(lr_steps) is int:
-        lr_steps = [lr_steps]
-    else:
-        raise ValueError("lr_steps must be list or number")
-
-    options["lr_steps"] = lr_steps
 
     logging.info("parsed input parameters:")
     logging.info(json.dumps(options, indent=2))

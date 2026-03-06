@@ -7,17 +7,17 @@ model = dict(
         img_sizes=[240, 60, 30, 15],
         patch_sizes=[4, 2, 2, 2],
         hidden_sizes=[32, 64, 128, 256],
-        hidden_c=1024,
-        num_layers=[6, 4, 4, 3],
+        hidden_c=128,
+        num_layers=[3, 4, 6, 3],
         drop_p=0.1,
         groups=8,
         h_shift_sizes=[1, -1, 0, 0, 1, -1, -1, 1],
         v_shift_sizes=[0, 0, 1, -1, 1, -1, 1, -1],
         list_dilations=[
-            [1, 1, 2, 2, 3, 3], # for 6 layers
-            [1, 1, 2, 2], # for 4 layers
-            [1, 2, 2, 3], # for 4 layers
-            [1, 2, 2, 3] # for 3 layers
+            [1, 1, 1], # for 3 layers
+            [1, 1, 1, 1], # for 4 layers
+            [1, 1, 1, 1, 1, 1], # for 6 layers
+            [1, 1, 1] # for 3 layers
         ],
         use_local_conv=True,
         act_layer=dict(type="TReLU", r1=1.0, r2=0.01),

@@ -1,4 +1,6 @@
+import torch
 import numpy as np
+from typing import Tuple
 
 
 def VSCP(image, target):
@@ -26,3 +28,18 @@ def VSCP(image, target):
     target_augmented = np.stack(target_augmented)
 
     return image_augmented, target_augmented
+
+
+def VSCP_torch(image: torch.Tensor, target: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    n_total = image.shape[0]
+    n_augmented = n_total // 2
+    img1 = image[:n_augmented].clone()
+    img2 = image[n_augmented: n_augmented * 2]
+    tgt1 = target[:n_augmented].clone()
+    tgt2 = target[n_augmented: n_augmented * 2]
+    mask = (tgt2 != -1)
+    tgt1[mask] = tgt2[mask]
+    mask_img = mask.unsqueeze(1).expand_as(img1)
+    img1[mask_img] = img2[mask_img]
+
+    return img1, tgt1

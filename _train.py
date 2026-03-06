@@ -9,7 +9,6 @@ import mlflow
 import numpy as np
 import torch
 from timm.utils import ModelEma
-from torch.amp.grad_scaler import GradScaler
 from torch.nn import functional as F
 from torch.utils.data import DataLoader
 from tqdm import tqdm
@@ -22,7 +21,10 @@ from models.encoder_decoder import EncoderDecoder
 from models.registry import MODELS
 from utils.assets import cosine_scheduler
 from utils.metrics import Evaluation
-from utils.vscp import VSCP
+from utils.vscp import VSCP_torch
+from utils.seed_manager import SeedManager
+import json
+from typing import Dict, Any
 
 MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
 mlflow.set_tracking_uri("file:./mlruns")
@@ -38,40 +40,38 @@ logging.basicConfig(
 logging.info("*" * 10)
 
 
-def seed_all(seed):
-    # Pytorch Reproducibility
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-        torch.cuda.manual_seed(seed)
-        torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.benchmark = False
-    elif torch.mps.is_available():
-        torch.mps.manual_seed(seed)
-    np.random.seed(seed)
-    random.seed(seed)
-
-
-def seed_worker(worker_id):
-    # DataLoader Workers Reproducibility
-    worker_seed = torch.initial_seed() % 2**32
-    np.random.seed(worker_seed)
-    random.seed(worker_seed)
-
-
 ###############################################################
 # Training                                                    #
 ###############################################################
+def update_model_cfg(cfg: Dict[str, Any], new_info: Dict[str, Any], is_copy: bool = True) -> Dict[str, Any]:
+    cfg_ = cfg.copy() if is_copy else cfg
+    for k, v in new_info.items():
+        if isinstance(v, dict):
+            cfg_[k] = update_model_cfg(cfg=cfg_[k], new_info=v, is_copy=False)
+        else:
+            cfg_[k] = v
+    return cfg_
 
 
 def main(options, args):
     # Reproducibility
     # Limit the number of sources of nondeterministic behavior
-    seed_all(0)
-    g = torch.Generator()
-    g.manual_seed(0)
 
-    # Tensorboard
+    seed_manager = SeedManager(seed=7, deterministic=True)
+    seed_manager.set_all_seeds()
+    logging.info(f"Reproducibility: seed={seed_manager.seed}, deterministic={seed_manager.deterministic}")
+    logging.info(
+        f"cuDNN deterministic: {torch.backends.cudnn.deterministic}, benchmark: {torch.backends.cudnn.benchmark}")
+
+    def seed_worker(worker_id):
+        # DataLoader Workers Reproducibility
+        worker_seed = worker_id + seed_manager.seed
+        np.random.seed(worker_seed)
+        random.seed(worker_seed)
+
+    g = torch.Generator()
+    g.manual_seed(seed_manager.seed)
+
     splits_path = os.path.join(options["path"], "splits")
 
     # Construct Data loader
@@ -88,7 +88,7 @@ def main(options, args):
         persistent_workers=options["persistent_workers"],
         worker_init_fn=seed_worker,
         generator=g,
-        drop_last=True,
+        drop_last=False,
         multiprocessing_context=options["multiprocessing_context"],
     )
 
@@ -118,7 +118,15 @@ def main(options, args):
 
     config_name = options["config_name"]
     cfg = ModelConfigFabric.create(name=config_name)
+
+    # Update cfg by options
+    if options["model_params"]:
+        new_model_params = json.loads(options["model_params"])
+        cfg = update_model_cfg(cfg=cfg, new_info=new_model_params)
+
+    # Log params by options
     mlflow.log_params(params=cfg)
+
     model = EncoderDecoder(cfg=cfg)
     model.to(device)
 
@@ -157,15 +165,10 @@ def main(options, args):
     optimizer = torch.optim.AdamW(model.parameters(), lr=options["lr"], weight_decay=options["decay"])
 
     # Learning Rate scheduler
-    if options["reduce_lr_on_plateau"] == 1:
-        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
-            optimizer,
-            mode="min",
-            factor=options["factor"],
-            patience=options["patience"],
-        )
-    else:
-        scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer, options["lr_steps"], gamma=0.1)
+    scheduler_info = json.loads(options["lr_scheduler"])
+    scheduler_type = scheduler_info.pop("type")
+    scheduler = getattr(torch.optim.lr_scheduler, scheduler_type)
+    scheduler = scheduler(optimizer, **scheduler_info)
 
     # Start training
     start = options["resume_from_epoch"] + 1
@@ -179,9 +182,9 @@ def main(options, args):
     mlflow.log_params(options)
 
     best_sub_acc, best_sub_acc_epoch = 0.0, 0
-    scaler = GradScaler(device=device_name)
 
     # Write model-graph to Tensorboard
+    mlflow.set_tag("mlflow.runName", options["run_name"])
     if options["mode"] == "train":
 
         ###############################################################
@@ -198,33 +201,44 @@ def main(options, args):
 
                 it = len(train_loader) * (epoch - 1) + it  # global training iteration
 
-                if options["vscp"]:
-                    image_augmented, target_augmented = VSCP(image.cpu().numpy(), target.cpu().numpy())
-                    image = torch.cat([image, torch.tensor(image_augmented).to(image.device)])
-                    target = torch.cat([target, torch.tensor(target_augmented).to(target.device)])
-
+                # For new torch-version
                 image = image.to(device)
                 target = target.long().to(device)
 
+                if options["vscp"]:
+                    # Old numpy-version
+                    # image_augmented, target_augmented = VSCP(image.cpu().numpy(), target.cpu().numpy())
+                    # image = torch.cat([image, torch.tensor(image_augmented).to(image.device)])
+                    # target = torch.cat([target, torch.tensor(target_augmented).to(target.device)])
+
+                    # New torch-version
+                    image_augmented, target_augmented = VSCP_torch(image=image, target=target)
+                    image = torch.cat([image, image_augmented])
+                    target = torch.cat([target, target_augmented])
+
+                # For numpy-version of VCSP
+                # image = image.to(device)
+                # target = target.long().to(device)
+
                 optimizer.zero_grad()
-                # with torch.amp.autocast(device_type=device_name):
                 logits = F.interpolate(input=model(image), size=image.size()[2:4], mode="bilinear")
-                loss = criterion(logits, target)
+                try:
+                    loss = criterion(logits, target)
+                except RuntimeError:
+                    torch.use_deterministic_algorithms(True, warn_only=True)
+                    loss = criterion(logits, target)
+                    torch.use_deterministic_algorithms(True)
 
                 loss.backward()
-                # scaler.scale(loss).backward()
 
                 training_batches += target.shape[0]
 
                 training_loss.append((loss.data * target.shape[0]).tolist())
 
                 if options["clip_grad"] is not None:
-                    # scaler.unscale_(optimizer)
                     torch.nn.utils.clip_grad_norm_(model.parameters(), options["clip_grad"])
 
                 optimizer.step()
-                # scaler.step(optimizer)
-                # scaler.update()
 
                 if model_ema is not None:
                     model_ema.decay = ema_decay_schedule[it]
@@ -248,8 +262,6 @@ def main(options, args):
                 y_true_val = []
                 y_predicted_val = []
 
-                seed_all(0)
-
                 with torch.no_grad():
                     for image, target in tqdm(val_loader, desc="validating"):
 
@@ -259,7 +271,12 @@ def main(options, args):
                         logits = model(image)
                         logits = F.interpolate(input=logits, size=(target.shape[-2], target.shape[-1]), mode="bilinear")
 
-                        loss = criterion(logits, target)
+                        try:
+                            loss = criterion(logits, target)
+                        except RuntimeError:
+                            torch.use_deterministic_algorithms(True, warn_only=True)
+                            loss = criterion(logits, target)
+                            torch.use_deterministic_algorithms(True)
 
                         # Accuracy metrics only on annotated pixels
                         logits = torch.movedim(logits, (0, 1, 2, 3), (0, 3, 1, 2))
@@ -289,7 +306,7 @@ def main(options, args):
                         best_sub_acc = acc_val["subsetAcc"]
                         best_sub_acc_epoch = epoch
                         logging.info(f"Save model with OA: {best_sub_acc:3f}")
-                        model_dir = os.path.join(options["checkpoint_path"], "best_subset_acc")
+                        model_dir = os.path.join(options["checkpoint_path"], options["run_name"])
                         os.makedirs(model_dir, exist_ok=True)
                         if os.path.exists(os.path.join(model_dir, "model.pth")):
                             os.remove(os.path.join(model_dir, "model.pth"))
@@ -317,7 +334,7 @@ def main(options, args):
                 mlflow.log_metric("val_subset_acc_best", value=best_sub_acc, step=0)
                 mlflow.log_metric("val_subset_acc_best_epoch", value=best_sub_acc_epoch, step=0)
 
-                if options["reduce_lr_on_plateau"] == 1:
+                if scheduler_type == torch.optim.lr_scheduler.ReduceLROnPlateau.__name__:
                     scheduler.step(sum(val_loss) / val_batches)
                 else:
                     scheduler.step()
@@ -339,8 +356,6 @@ def main(options, args):
                 val_batches_ema = 0
                 y_true_val_ema = []
                 y_predicted_val_ema = []
-
-                seed_all(0)
 
                 with torch.no_grad():
                     for image, target in tqdm(val_loader, desc="validating"):
@@ -383,3 +398,4 @@ def main(options, args):
                 logging.info("val loss was: " + str(sum(val_loss_ema) / val_batches_ema))
                 logging.info("RESULTS AFTER EPOCH " + str(epoch) + ": \n")
                 logging.info("Evaluation: " + str(acc_val_ema))
+        # mlflow.end_run()
