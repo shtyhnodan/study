@@ -311,6 +311,8 @@ def main(options, args):
                         if os.path.exists(os.path.join(model_dir, "model.pth")):
                             os.remove(os.path.join(model_dir, "model.pth"))
                         torch.save(model.state_dict(), os.path.join(model_dir, "model.pth"))
+                    elif epoch == options["epochs"]:
+                        torch.save(model.state_dict(), os.path.join(model_dir, f"model-epoch-{epoch}.pth"))
 
                 logging.info("\n")
                 logging.info("Evaluating model..")

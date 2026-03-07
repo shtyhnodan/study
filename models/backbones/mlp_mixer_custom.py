@@ -1,8 +1,7 @@
 from math import sqrt
-from typing import List
+from typing import List, Dict, Any
 
 import torch.nn as nn
-import torch.nn.functional as F
 from einops.layers.torch import Rearrange
 from timm.layers import DropPath
 
@@ -28,7 +27,6 @@ class MLPMixer(nn.Module):
         super().__init__()
         self.block_patch_emb, self.block_mixer_layers, self.block_ln = [], [], []
         self.blocks = nn.ModuleList()
-        off_act = build_act_layer(act_layer)
         for img_size, patch_size, hidden_size, in_channel, layers in zip(
             img_sizes, patch_sizes, hidden_sizes, in_channels, num_layers
         ):
@@ -42,7 +40,7 @@ class MLPMixer(nn.Module):
                 hidden_c=hidden_c,
                 num_layers=layers,
                 drop_p=drop_p,
-                off_act=off_act,
+                act_layer=act_layer,
             )
             self.blocks.append(mixer_block)
 
@@ -68,21 +66,17 @@ class MLPMixerBlock(nn.Module):
         hidden_c=2048,
         num_layers=8,
         drop_p=0.0,
-        off_act: nn.Module = None,
+        act_layer: Dict[str, Any] = dict(type="GELU"),
     ):
         super().__init__()
         num_patches = (img_size // patch_size) * (img_size // patch_size)
         # (b, c, h, w) -> (b, d, h//p, w//p) -> (b, h//p*w//p, d)
         self.patch_emb = nn.Sequential(
             nn.Conv2d(in_channels=in_channels, out_channels=in_channels * 2, kernel_size=1),
-            off_act,
+            build_act_layer(act_layer),
             nn.Conv2d(in_channels * 2, out_channels=hidden_size, kernel_size=patch_size, stride=patch_size),
             Rearrange("b d h w -> b (h w) d"),
         )
-        # self.patch_emb = nn.Sequential(
-        #     nn.Conv2d(in_channels, hidden_size, kernel_size=patch_size, stride=patch_size),
-        #     Rearrange("b d h w -> b (h w) d"),
-        # )
         hidden_s_values = self._set_hidden_s(num_layers=num_layers, hidden_s=hidden_s, hidden_s_factor=hidden_s_factor)
         self.mixer_layers = nn.Sequential(
             *[
@@ -92,7 +86,7 @@ class MLPMixerBlock(nn.Module):
                     hidden_s=hidden_s_value,
                     hidden_c=hidden_c,
                     drop_p=drop_p,
-                    off_act=off_act,
+                    act_layer=act_layer,
                 )
                 for hidden_s_value in hidden_s_values
             ]
@@ -116,10 +110,10 @@ class MLPMixerBlock(nn.Module):
 
 
 class MixerLayer(nn.Module):
-    def __init__(self, num_patches, hidden_size, hidden_s, hidden_c, drop_p, off_act: nn.Module = None):
+    def __init__(self, num_patches, hidden_size, hidden_s, hidden_c, drop_p, act_layer: Dict[str, Any] = dict(type="GELU")):
         super(MixerLayer, self).__init__()
-        self.mlp1 = MLP1(num_patches, hidden_s, hidden_size, drop_p, off_act)
-        self.mlp2 = MLP2(hidden_size, hidden_c, drop_p, off_act)
+        self.mlp1 = MLP1(num_patches, hidden_s, hidden_size, drop_p, act_layer)
+        self.mlp2 = MLP2(hidden_size, hidden_c, drop_p, act_layer)
         self.local_conv = nn.Conv2d(hidden_size, hidden_size, kernel_size=3, padding=1, groups=hidden_size)
 
     def forward(self, x):
@@ -134,14 +128,14 @@ class MixerLayer(nn.Module):
 
 
 class MLP1(nn.Module):
-    def __init__(self, num_patches, hidden_s, hidden_size, drop_p, off_act: nn.Module = None):
+    def __init__(self, num_patches, hidden_s, hidden_size, drop_p, act_layer: Dict[str, Any] = dict(type="GELU")):
         super(MLP1, self).__init__()
         self.ln = nn.LayerNorm(hidden_size)
         self.fc1 = nn.Conv1d(num_patches, hidden_s, kernel_size=1)
         self.do1 = DropPath(drop_prob=drop_p)
         self.fc2 = nn.Conv1d(hidden_s, num_patches, kernel_size=1)
         self.do2 = DropPath(drop_prob=drop_p)
-        self.act = F.gelu if not off_act else lambda x: x
+        self.act = build_act_layer(act_layer)
 
     def forward(self, x):
         out = self.do1(self.act(self.fc1(self.ln(x))))
@@ -150,14 +144,14 @@ class MLP1(nn.Module):
 
 
 class MLP2(nn.Module):
-    def __init__(self, hidden_size, hidden_c, drop_p, off_act: nn.Module = None):
+    def __init__(self, hidden_size, hidden_c, drop_p, act_layer: Dict[str, Any] = dict(type="GELU")):
         super(MLP2, self).__init__()
         self.ln = nn.LayerNorm(hidden_size)
         self.fc1 = nn.Linear(hidden_size, hidden_c)
         self.do1 = nn.Dropout(p=drop_p)
         self.fc2 = nn.Linear(hidden_c, hidden_size)
         self.do2 = nn.Dropout(p=drop_p)
-        self.act = F.gelu if not off_act else lambda x: x
+        self.act = build_act_layer(act_layer)
 
     def forward(self, x):
         out = self.do1(self.act(self.fc1(self.ln(x))))

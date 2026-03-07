@@ -11,13 +11,13 @@ from models.registry import MODELS
 
 
 class Mlp(nn.Module):
-    def __init__(self, in_features, hidden_features=None, out_features=None, act_layer=nn.GELU(), drop=0.0):
+    def __init__(self, in_features, hidden_features=None, out_features=None, act_layer=dict(type="GELU"), drop=0.0):
         super().__init__()
         out_features = out_features or in_features
         hidden_features = hidden_features or in_features
         self.fc1 = nn.Conv2d(in_features, hidden_features, 1)
         self.dwconv = DWConv(hidden_features)
-        self.act = act_layer
+        self.act = build_act_layer(act_layer=act_layer)
         self.fc2 = nn.Conv2d(hidden_features, out_features, 1)
         self.drop = nn.Dropout(drop)
 
@@ -122,7 +122,7 @@ class Block(nn.Module):
         self.norm2 = NormFabric.build_norm_layer(norm_cfg, dim)
         mlp_hidden_dim = int(dim * mlp_ratio)
         self.mlp = Mlp(
-            in_features=dim, hidden_features=mlp_hidden_dim, act_layer=build_act_layer(act_layer=act_layer), drop=drop
+            in_features=dim, hidden_features=mlp_hidden_dim, act_layer=act_layer, drop=drop
         )
         layer_scale_init_value = 1e-2
         self.layer_scale_1 = nn.Parameter(layer_scale_init_value * torch.ones((dim)), requires_grad=True)

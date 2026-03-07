@@ -19,8 +19,7 @@ model = dict(
             [1, 1, 1, 1, 1, 1], # for 6 layers
             [1, 1, 1] # for 3 layers
         ],
-        use_local_conv=True,
-        act_layer=dict(type="TReLU", r1=1.0, r2=0.01),
+        act_layer=dict(type="GELU"),
     ),
     decode_head=dict(
         type="LightHamHead",
@@ -33,6 +32,6 @@ model = dict(
         num_classes=15,
         norm_cfg=dict(type="GN", num_groups=64, requires_grad=True),
         align_corners=False,
-        act_cfg=dict(type="TReLU", r1=1.0, r2=0.01),
+        act_cfg=dict(type="GELU"),
     ),
 )

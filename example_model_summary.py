@@ -18,5 +18,5 @@ if __name__ == "__main__":
     model.decode_head.to(device)
     input_size = (1, 11, 240, 240)
     summary(model, input_size, depth=6, device=device_name)
-    model_graph = draw_graph(model, input_size=input_size, depth=6, expand_nested=True, device=device)
-    model_graph.visual_graph.render(format='png')
+    # model_graph = draw_graph(model, input_size=input_size, depth=6, expand_nested=True, device=device)
+    # model_graph.visual_graph.render(format='png')

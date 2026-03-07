@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any, Dict
 
-from .asmlpmixer_hamhead_with_trelu import model as asmlpmixer_hamhead_model_with_trelu
+from .asmlpmixer_hamhead import model as asmlpmixer_hamhead_model_with_trelu
 from .mlpmixer_hamhead import model as mlpmixer_hamhead_model
 from .original import model as original_model
 from .original_with_trelu import model as original_with_trelu_model

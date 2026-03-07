@@ -59,7 +59,6 @@ if __name__ == "__main__":
         type=bool_flag,
         help="This allows to maintain the workers Dataset instances alive.",
     )
-    parser.add_argument("--multiprocessing_context", default=None, type=str)
     parser.add_argument("--tensorboard", default="tsboard_segm", type=str, help="Name for tensorboard run")
 
     parser.add_argument("--config_name", default="original", type=str, help="Config name")
