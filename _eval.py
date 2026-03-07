@@ -81,7 +81,10 @@ def main(options):
 
     models_list = []
 
-    models_files = glob(os.path.join(options["model_path"], "*.pth"))
+    if os.path.isdir(options["model_path"]):
+        models_files = glob(os.path.join(options["model_path"], "*.pth"))
+    else:
+        models_files = [options["model_path"]]
     for model_file in models_files:
 
         config_name = options["config_name"]
@@ -153,10 +156,8 @@ def main(options):
         logging.info("\n")
         logging.info("STATISTICS: \n")
         logging.info("Evaluation: " + str(acc))
-        print("Evaluation: " + str(acc))
         conf_mat = confusion_matrix(y_true, y_predicted, labels, options["results_percentage"])
         logging.info("Confusion Matrix:  \n" + str(conf_mat.to_string()))
-        print("Confusion Matrix:  \n" + str(conf_mat.to_string()))
 
         seed_manager.set_all_seeds(log_seed_status=False)
 

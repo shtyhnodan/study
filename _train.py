@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import random
+import tempfile
 from os.path import dirname as up
 from pathlib import Path
 from time import time
@@ -282,13 +283,15 @@ def main(options, args):
                         best_sub_acc = acc_val["subsetAcc"]
                         best_sub_acc_epoch = epoch
                         logging.info(f"Save model with OA: {best_sub_acc:3f}")
-                        model_dir = os.path.join(options["checkpoint_path"], options["run_name"])
-                        os.makedirs(model_dir, exist_ok=True)
-                        if os.path.exists(os.path.join(model_dir, "model.pth")):
-                            os.remove(os.path.join(model_dir, "model.pth"))
-                        torch.save(model.state_dict(), os.path.join(model_dir, "model.pth"))
+                        with tempfile.TemporaryDirectory() as folder:
+                            fixed_path = Path(folder) / "model-best-oa.pth"
+                            torch.save(model.state_dict(), fixed_path)
+                            mlflow.log_artifact(str(fixed_path), "models")
                     elif epoch == options["epochs"]:
-                        torch.save(model.state_dict(), os.path.join(model_dir, f"model-epoch-{epoch}.pth"))
+                        with tempfile.TemporaryDirectory() as folder:
+                            fixed_path = Path(folder) / f"model-epoch-{epoch}.pth"
+                            torch.save(model.state_dict(), fixed_path)
+                            mlflow.log_artifact(str(fixed_path), "models")
 
                 logging.info("\n")
                 logging.info("Evaluating model..")
