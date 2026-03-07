@@ -30,7 +30,11 @@ if __name__ == "__main__":
     parser.add_argument("--clip_grad", default=None, type=float, help="Gradient Cliping")
     parser.add_argument("--lr", default=1e-3, type=float, help="learning rate")
     parser.add_argument("--decay", default=0, type=float, help="learning rate decay")
-    parser.add_argument("--lr_scheduler", default='{"type": "ReduceLROnPlateau", "mode": "min", "factor": 0.7, "patience": 10}', type=str)
+    parser.add_argument(
+        "--lr_scheduler",
+        default='{"type": "ReduceLROnPlateau", "mode": "min", "factor": 0.7, "patience": 10}',
+        type=str,
+    )
 
     # Evaluation/Checkpointing
     parser.add_argument(

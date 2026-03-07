@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import random
@@ -21,10 +22,9 @@ from models.encoder_decoder import EncoderDecoder
 from models.registry import MODELS
 from utils.assets import cosine_scheduler
 from utils.metrics import Evaluation
-from utils.vscp import VSCP_torch
+from utils.model_params import update_model_cfg
 from utils.seed_manager import SeedManager
-import json
-from typing import Dict, Any
+from utils.vscp import VSCP_torch
 
 MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
 mlflow.set_tracking_uri("file:./mlruns")
@@ -43,16 +43,6 @@ logging.info("*" * 10)
 ###############################################################
 # Training                                                    #
 ###############################################################
-def update_model_cfg(cfg: Dict[str, Any], new_info: Dict[str, Any], is_copy: bool = True) -> Dict[str, Any]:
-    cfg_ = cfg.copy() if is_copy else cfg
-    for k, v in new_info.items():
-        if isinstance(v, dict):
-            cfg_[k] = update_model_cfg(cfg=cfg_[k], new_info=v, is_copy=False)
-        else:
-            cfg_[k] = v
-    return cfg_
-
-
 def main(options, args):
     # Reproducibility
     # Limit the number of sources of nondeterministic behavior
@@ -61,7 +51,8 @@ def main(options, args):
     seed_manager.set_all_seeds()
     logging.info(f"Reproducibility: seed={seed_manager.seed}, deterministic={seed_manager.deterministic}")
     logging.info(
-        f"cuDNN deterministic: {torch.backends.cudnn.deterministic}, benchmark: {torch.backends.cudnn.benchmark}")
+        f"cuDNN deterministic: {torch.backends.cudnn.deterministic}, benchmark: {torch.backends.cudnn.benchmark}"
+    )
 
     def seed_worker(worker_id):
         # DataLoader Workers Reproducibility
@@ -108,13 +99,10 @@ def main(options, args):
     # Use gpu or cpu
     if torch.cuda.is_available():
         device = torch.device("cuda")
-        device_name = "cuda"
     elif torch.mps.is_available():
         device = torch.device("mps")
-        device_name = "mps"
     else:
         device = torch.device("cpu")
-        device_name = "cpu"
 
     config_name = options["config_name"]
     cfg = ModelConfigFabric.create(name=config_name)
@@ -149,9 +137,7 @@ def main(options, args):
     model_ema = None
     if options["model_ema"]:
         model_ema = ModelEma(model, decay=options["model_ema_decay"], device=device, resume="")
-
         ema_decay_schedule = cosine_scheduler(options["model_ema_decay"], 0.999, options["epochs"], len(train_loader))
-
         print("Using EMA with decay = %.8f" % args.model_ema_decay)
 
     # Weighted Cross Entropy Loss & adam optimizer
@@ -176,7 +162,6 @@ def main(options, args):
     eval_every = options["eval_every"]
 
     # Add params to mlflow
-    # mlflow.set_tag("mlflow.runName", options["experiment_name"])
     if mlflow.get_experiment_by_name(options["experiment_name"]) is None:
         mlflow.create_experiment(options["experiment_name"])
     mlflow.log_params(options)
@@ -201,24 +186,14 @@ def main(options, args):
 
                 it = len(train_loader) * (epoch - 1) + it  # global training iteration
 
-                # For new torch-version
                 image = image.to(device)
                 target = target.long().to(device)
+                seed_manager.set_all_seeds(log_seed_status=False)
 
                 if options["vscp"]:
-                    # Old numpy-version
-                    # image_augmented, target_augmented = VSCP(image.cpu().numpy(), target.cpu().numpy())
-                    # image = torch.cat([image, torch.tensor(image_augmented).to(image.device)])
-                    # target = torch.cat([target, torch.tensor(target_augmented).to(target.device)])
-
-                    # New torch-version
                     image_augmented, target_augmented = VSCP_torch(image=image, target=target)
                     image = torch.cat([image, image_augmented])
                     target = torch.cat([target, target_augmented])
-
-                # For numpy-version of VCSP
-                # image = image.to(device)
-                # target = target.long().to(device)
 
                 optimizer.zero_grad()
                 logits = F.interpolate(input=model(image), size=image.size()[2:4], mode="bilinear")
@@ -256,7 +231,6 @@ def main(options, args):
             ###############################################################
             if epoch % eval_every == 0 or epoch == 1:
                 model.eval()
-
                 val_loss = []
                 val_batches = 0
                 y_true_val = []
@@ -267,6 +241,8 @@ def main(options, args):
 
                         image = image.to(device)
                         target = target.to(device)
+
+                        seed_manager.set_all_seeds(log_seed_status=False)
 
                         logits = model(image)
                         logits = F.interpolate(input=logits, size=(target.shape[-2], target.shape[-1]), mode="bilinear")

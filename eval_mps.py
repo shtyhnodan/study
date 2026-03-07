@@ -1,7 +1,7 @@
 import argparse
 import os
 
-from _evaluation import main, root_path
+from _eval import main, root_path
 from utils.assets import bool_flag
 
 if __name__ == "__main__":

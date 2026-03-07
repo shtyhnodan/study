@@ -1,5 +1,5 @@
 from math import sqrt
-from typing import List, Dict, Any
+from typing import Any, Dict, List
 
 import torch.nn as nn
 from einops.layers.torch import Rearrange
@@ -110,7 +110,9 @@ class MLPMixerBlock(nn.Module):
 
 
 class MixerLayer(nn.Module):
-    def __init__(self, num_patches, hidden_size, hidden_s, hidden_c, drop_p, act_layer: Dict[str, Any] = dict(type="GELU")):
+    def __init__(
+        self, num_patches, hidden_size, hidden_s, hidden_c, drop_p, act_layer: Dict[str, Any] = dict(type="GELU")
+    ):
         super(MixerLayer, self).__init__()
         self.mlp1 = MLP1(num_patches, hidden_s, hidden_size, drop_p, act_layer)
         self.mlp2 = MLP2(hidden_size, hidden_c, drop_p, act_layer)

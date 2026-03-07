@@ -1,5 +1,5 @@
 from math import sqrt
-from typing import List, Dict, Any
+from typing import Any, Dict, List
 
 import torch
 import torch.nn as nn
@@ -74,7 +74,7 @@ class MLPMixerBlock(nn.Module):
         num_layers=8,
         drop_p=0.0,
         groups: int = 3,
-        act_layer: Dict[str, Any] =  dict(type="GELU"),
+        act_layer: Dict[str, Any] = dict(type="GELU"),
         h_shift_sizes: List[int] = None,
         v_shift_sizes: List[int] = None,
         dilations: List[int] = None,
@@ -146,7 +146,7 @@ class ASMLPBlock(nn.Module):
         self.mlp = nn.Sequential(
             nn.Conv2d(in_channels=in_channels, out_channels=hidden_dim, kernel_size=1, stride=1),
             build_act_layer(act_layer),
-            nn.Conv2d(in_channels=hidden_dim, out_channels=in_channels, kernel_size=1, stride=1)
+            nn.Conv2d(in_channels=hidden_dim, out_channels=in_channels, kernel_size=1, stride=1),
         )
         self.drop_path = DropPath(drop_path) if drop_path > 0.0 else nn.Identity()
 
@@ -170,7 +170,13 @@ class ASMLPBlock(nn.Module):
 
 class AxialShift(nn.Module):
     def __init__(
-        self, in_channels: int, groups: int, h_shift_sizes: List[int], v_shift_sizes: List[int], dilation: int = 1, act_layer: Dict[str, Any] = dict(type="GELU"),
+        self,
+        in_channels: int,
+        groups: int,
+        h_shift_sizes: List[int],
+        v_shift_sizes: List[int],
+        dilation: int = 1,
+        act_layer: Dict[str, Any] = dict(type="GELU"),
     ):
         """
         channels: number of channels

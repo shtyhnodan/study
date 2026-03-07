@@ -1,6 +1,5 @@
 import logging
 import os
-import random
 import sys
 from glob import glob
 from os.path import dirname as up
@@ -17,6 +16,7 @@ from tqdm import tqdm
 from models.configs.fabric import ModelConfigFabric
 
 sys.path.append(up(os.path.abspath(__file__)))
+import json
 from pathlib import Path
 
 from dataset.mados_numpy import MADOSNumpy as MADOS
@@ -25,6 +25,8 @@ from models.encoder_decoder import EncoderDecoder
 from models.registry import MODELS
 from utils.assets import labels
 from utils.metrics import Evaluation, confusion_matrix
+from utils.model_params import update_model_cfg
+from utils.seed_manager import SeedManager
 
 root_path = up(os.path.abspath(__file__))
 MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
@@ -38,35 +40,25 @@ logging.basicConfig(
 logging.info("*" * 10)
 
 
-def seed_all(seed):
-    # Pytorch Reproducibility
-    torch.manual_seed(seed)
-    if torch.cuda.is_available():
-        torch.cuda.manual_seed_all(seed)
-        torch.cuda.manual_seed(seed)
-        torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.benchmark = False
-    if torch.mps.is_available():
-        torch.mps.manual_seed(seed)
-    np.random.seed(seed)
-    random.seed(seed)
-
-
 def get_band(path):
     return int(path.split("_")[-2])
 
 
 def main(options):
-    seed_all(0)
-    # Transformations
+    seed_manager = SeedManager(seed=7, deterministic=True)
+    seed_manager.set_all_seeds()
+    logging.info(f"Reproducibility: seed={seed_manager.seed}, deterministic={seed_manager.deterministic}")
+    logging.info(
+        f"cuDNN deterministic: {torch.backends.cudnn.deterministic}, benchmark: {torch.backends.cudnn.benchmark}"
+    )
 
+    # Transformations
     transform_test = transforms.Compose([transforms.ToTensor()])
     standardization = transforms.Normalize(bands_mean, bands_std)
 
     splits_path = os.path.join(options["path"], "splits")
 
     # Construct Data loader
-
     dataset_test = MADOS(options["path"], splits_path, options["split"])
 
     test_loader = DataLoader(
@@ -93,12 +85,17 @@ def main(options):
     for model_file in models_files:
 
         config_name = options["config_name"]
-        model = EncoderDecoder(cfg=ModelConfigFabric.create(name=config_name) if config_name else None)
+        cfg = ModelConfigFabric.create(name=config_name)
 
+        # Update cfg by options
+        if options["model_params"]:
+            new_model_params = json.loads(options["model_params"])
+            cfg = update_model_cfg(cfg=cfg, new_info=new_model_params)
+
+        model = EncoderDecoder(cfg=cfg)
         model.to(device)
 
         # Load model from specific epoch to continue the training or start the evaluation
-
         logging.info("Loading model files from folder: %s" % model_file)
 
         checkpoint = torch.load(model_file, map_location=device)
@@ -107,7 +104,6 @@ def main(options):
             for k, v in checkpoint.items()
             if ("proj1" not in k) and ("proj2" not in k)
         }
-
         model.load_state_dict(checkpoint)
 
         del checkpoint  # dereference
@@ -117,7 +113,6 @@ def main(options):
             torch.mps.empty_cache()
 
         model.eval()
-
         models_list.append(model)
 
     y_true = []
@@ -129,11 +124,11 @@ def main(options):
             image = image.to(device)
             target = target.to(device)
 
-            seed_all(0)
+            seed_manager.set_all_seeds(log_seed_status=False)
 
             for model in models_list:
                 logits = model(image)
-                logits = F.upsample(input=logits, size=(target.shape[-2], target.shape[-1]), mode="bilinear")
+                logits = F.interpolate(input=logits, size=(target.shape[-2], target.shape[-1]), mode="bilinear")
 
                 # Accuracy metrics only on annotated pixels
                 probs = torch.nn.functional.softmax(logits, dim=1)
@@ -163,7 +158,7 @@ def main(options):
         logging.info("Confusion Matrix:  \n" + str(conf_mat.to_string()))
         print("Confusion Matrix:  \n" + str(conf_mat.to_string()))
 
-        seed_all(0)
+        seed_manager.set_all_seeds(log_seed_status=False)
 
         if options["predict_masks"]:
 

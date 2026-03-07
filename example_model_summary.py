@@ -2,10 +2,9 @@ from pathlib import Path
 
 import torch
 from torchinfo import summary
+from torchview import draw_graph
 
 from models.configs.fabric import ConfigName, ModelConfigFabric
-
-from torchview import draw_graph
 from models.encoder_decoder import EncoderDecoder
 from models.registry import MODELS
 

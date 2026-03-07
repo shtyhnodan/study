@@ -14,10 +14,10 @@ model = dict(
         h_shift_sizes=[1, -1, 0, 0, 1, -1, -1, 1],
         v_shift_sizes=[0, 0, 1, -1, 1, -1, 1, -1],
         list_dilations=[
-            [1, 1, 1], # for 3 layers
-            [1, 1, 1, 1], # for 4 layers
-            [1, 1, 1, 1, 1, 1], # for 6 layers
-            [1, 1, 1] # for 3 layers
+            [1, 1, 1],  # for 3 layers
+            [1, 1, 1, 1],  # for 4 layers
+            [1, 1, 1, 1, 1, 1],  # for 6 layers
+            [1, 1, 1],  # for 3 layers
         ],
         act_layer=dict(type="GELU"),
     ),
