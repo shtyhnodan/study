@@ -25,6 +25,8 @@ if __name__ == "__main__":
     parser.add_argument("--weight_param", default=1.03, type=float, help="Weighting parameter for Loss Function")
 
     # Optimization
+    parser.add_argument("--combined_loss", default='{"type": "CrossEntropyLoss", "reduction": "mean", "weight": {"type": "tensor", "value": [30.4733, 31.3520, 30.4733, 32.3243, 26.9870,  5.1454,  3.1206,  4.7128, 33.1559,  7.2959,  8.6952, 23.7037, 26.0265, 31.9836, 25.7302]}}', type=str, help="Build Combined Loss")
+    parser.add_argument("--combined_loss_weights", default=None, type=str, help="Set weights of every loss in Combined Loss (total sum == 1.0)")
     parser.add_argument("--vscp", type=bool_flag, default=True)
     parser.add_argument("--label_smoothing", default=0.0, type=float, help="Label smoothing")
     parser.add_argument("--clip_grad", default=None, type=float, help="Gradient Cliping")
@@ -43,11 +45,6 @@ if __name__ == "__main__":
         help="folder to save checkpoints into (empty = this folder)",
     )
     parser.add_argument("--eval_every", default=1, type=int, help="How frequently to run evaluation (epochs)")
-
-    # EMA related parameters
-    parser.add_argument("--model_ema", type=bool_flag, default=False)
-    parser.add_argument("--model_ema_decay", type=float, default=0.999, help="")
-    parser.add_argument("--model_ema_eval", type=bool_flag, default=True, help="Using ema to eval during training.")
 
     # misc
     parser.add_argument(

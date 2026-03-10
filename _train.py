@@ -10,7 +10,6 @@ from time import time
 import mlflow
 import numpy as np
 import torch
-from timm.utils import ModelEma
 from torch.nn import functional as F
 from torch.utils.data import DataLoader
 from tqdm import tqdm
@@ -26,6 +25,7 @@ from utils.metrics import Evaluation
 from utils.model_params import update_model_cfg
 from utils.seed_manager import SeedManager
 from utils.vscp import VSCP_torch
+from models.custom.loss import build_combined_loss
 
 MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
 mlflow.set_tracking_uri("file:./mlruns")
@@ -63,39 +63,6 @@ def main(options, args):
 
     g = torch.Generator()
     g.manual_seed(seed_manager.seed)
-
-    splits_path = os.path.join(options["path"], "splits")
-
-    # Construct Data loader
-    dataset_train = MADOS(options["path"], splits_path, "train")
-    dataset_val = MADOS(options["path"], splits_path, "test")
-
-    train_loader = DataLoader(
-        dataset_train,
-        batch_size=options["batch"],
-        shuffle=True,
-        num_workers=options["num_workers"],
-        pin_memory=options["pin_memory"],
-        prefetch_factor=options["prefetch_factor"],
-        persistent_workers=options["persistent_workers"],
-        worker_init_fn=seed_worker,
-        generator=g,
-        drop_last=False,
-        multiprocessing_context=options["multiprocessing_context"],
-    )
-
-    val_loader = DataLoader(
-        dataset_val,
-        batch_size=options["batch"],
-        shuffle=False,
-        num_workers=options["num_workers"],
-        pin_memory=options["pin_memory"],
-        prefetch_factor=options["prefetch_factor"],
-        persistent_workers=options["persistent_workers"],
-        worker_init_fn=seed_worker,
-        generator=g,
-        multiprocessing_context=options["multiprocessing_context"],
-    )
 
     # Use gpu or cpu
     if torch.cuda.is_available():
@@ -135,20 +102,9 @@ def main(options, args):
         if torch.mps.is_available():
             torch.mps.empty_cache()
 
-    model_ema = None
-    if options["model_ema"]:
-        model_ema = ModelEma(model, decay=options["model_ema_decay"], device=device, resume="")
-        ema_decay_schedule = cosine_scheduler(options["model_ema_decay"], 0.999, options["epochs"], len(train_loader))
-        print("Using EMA with decay = %.8f" % args.model_ema_decay)
-
-    # Weighted Cross Entropy Loss & adam optimizer
-    weight = gen_weights(class_distr, c=options["weight_param"])
-    criterion = torch.nn.CrossEntropyLoss(
-        ignore_index=-1, reduction="mean", weight=weight.to(device), label_smoothing=options["label_smoothing"]
-    )
-    # criterion_dice = DiceLoss()
-    # criterion = CombinedLoss([criterion_ce, criterion_dice], weights=[0.5, 0.5])
-
+    weights = options["combined_loss_weights"]
+    weights = json.loads(weights) if weights else None
+    criterion = build_combined_loss(losses_cfg=json.loads(options["combined_loss"]), weights=weights, device=device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=options["lr"], weight_decay=options["decay"])
 
     # Learning Rate scheduler
@@ -156,6 +112,39 @@ def main(options, args):
     scheduler_type = scheduler_info.pop("type")
     scheduler = getattr(torch.optim.lr_scheduler, scheduler_type)
     scheduler = scheduler(optimizer, **scheduler_info)
+
+    splits_path = os.path.join(options["path"], "splits")
+
+    # Construct Data loader
+    dataset_train = MADOS(options["path"], splits_path, "train")
+    dataset_val = MADOS(options["path"], splits_path, "test")
+
+    train_loader = DataLoader(
+        dataset_train,
+        batch_size=options["batch"],
+        shuffle=True,
+        num_workers=options["num_workers"],
+        pin_memory=options["pin_memory"],
+        prefetch_factor=options["prefetch_factor"],
+        persistent_workers=options["persistent_workers"],
+        worker_init_fn=seed_worker,
+        generator=g,
+        drop_last=False,
+        multiprocessing_context=options["multiprocessing_context"],
+    )
+
+    val_loader = DataLoader(
+        dataset_val,
+        batch_size=options["batch"],
+        shuffle=False,
+        num_workers=options["num_workers"],
+        pin_memory=options["pin_memory"],
+        prefetch_factor=options["prefetch_factor"],
+        persistent_workers=options["persistent_workers"],
+        worker_init_fn=seed_worker,
+        generator=g,
+        multiprocessing_context=options["multiprocessing_context"],
+    )
 
     # Start training
     start = options["resume_from_epoch"] + 1
@@ -179,7 +168,7 @@ def main(options, args):
         model.train()
         for epoch in range(start, epochs + 1):
 
-            training_loss = []
+            training_loss = {"total": 0}
             training_batches = 0
 
             i_board = 0
@@ -199,40 +188,46 @@ def main(options, args):
                 optimizer.zero_grad()
                 logits = F.interpolate(input=model(image), size=image.size()[2:4], mode="bilinear")
                 try:
-                    loss = criterion(logits, target)
+                    losses, total_losses = criterion(logits, target)
                 except RuntimeError:
                     torch.use_deterministic_algorithms(True, warn_only=True)
-                    loss = criterion(logits, target)
+                    losses, total_losses = criterion(logits, target)
                     torch.use_deterministic_algorithms(True)
 
-                loss.backward()
+                total_losses.backward()
 
-                training_batches += target.shape[0]
+                current_batch_size = target.shape[0]
+                training_batches += current_batch_size
 
-                training_loss.append((loss.data * target.shape[0]).tolist())
+                training_loss["total"] += total_losses.item() * current_batch_size
+                for loss_name, loss_value in losses.items():
+                    if loss_name not in training_loss:
+                        training_loss[loss_name] = 0
+                    training_loss[loss_name] += loss_value.item() * current_batch_size
 
                 if options["clip_grad"] is not None:
                     torch.nn.utils.clip_grad_norm_(model.parameters(), options["clip_grad"])
 
                 optimizer.step()
 
-                if model_ema is not None:
-                    model_ema.decay = ema_decay_schedule[it]
-                    model_ema.update(model)
-
                 # Write running loss
                 i_board += 1
 
-            logging.info("Training loss was: " + str(sum(training_loss) / training_batches))
-            # Add train metrics to mlflow
-            mlflow.log_metric("train_loss", value=sum(training_loss) / training_batches, step=epoch)
+            for k, v in training_loss.items():
+                training_loss[k] = v / training_batches
 
+            logging.info(
+                f"Training losses: {training_loss.items()}"
+            )
+            # Add train metrics to mlflow
+            for loss_name, loss_value in training_loss.items():
+                mlflow.log_metric(f"Train {loss_name.lower()}", value=loss_value, step=epoch)
             ###############################################################
             # Start Evaluation                                            #
             ###############################################################
             if epoch % eval_every == 0 or epoch == 1:
                 model.eval()
-                val_loss = []
+                val_losses = {"total": 0}
                 val_batches = 0
                 y_true_val = []
                 y_predicted_val = []
@@ -249,10 +244,10 @@ def main(options, args):
                         logits = F.interpolate(input=logits, size=(target.shape[-2], target.shape[-1]), mode="bilinear")
 
                         try:
-                            loss = criterion(logits, target)
+                            losses, total_losses = criterion(logits, target)
                         except RuntimeError:
                             torch.use_deterministic_algorithms(True, warn_only=True)
-                            loss = criterion(logits, target)
+                            losses, total_losses = criterion(logits, target)
                             torch.use_deterministic_algorithms(True)
 
                         # Accuracy metrics only on annotated pixels
@@ -266,8 +261,13 @@ def main(options, args):
                         probs = torch.nn.functional.softmax(logits, dim=1).cpu().numpy()
                         target = target.cpu().numpy()
 
-                        val_batches += target.shape[0]
-                        val_loss.append((loss.data * target.shape[0]).tolist())
+                        current_batch_size = target.shape[0]
+                        val_batches += current_batch_size
+                        val_losses["total"] += total_losses.item() * current_batch_size
+                        for loss_name, loss_value in losses.items():
+                            if loss_name not in val_losses:
+                                val_losses[loss_name] = 0
+                            val_losses[loss_name] += loss_value.item() * current_batch_size
                         y_predicted_val += probs.argmax(1).tolist()
                         y_true_val += target.tolist()
 
@@ -293,14 +293,18 @@ def main(options, args):
                             torch.save(model.state_dict(), fixed_path)
                             mlflow.log_artifact(str(fixed_path), "models")
 
+                for k, v in val_losses.items():
+                    val_losses[k] = v / val_batches
+
                 logging.info("\n")
                 logging.info("Evaluating model..")
-                logging.info("Val loss was: " + str(sum(val_loss) / val_batches))
+                logging.info(f"Val losses: {val_losses}")
+                for loss_name, loss_value in val_losses.items():
+                    mlflow.log_metric(f"Val {loss_name.lower()}", value=loss_value, step=epoch)
                 logging.info("RESULTS AFTER EPOCH " + str(epoch) + ": \n")
                 logging.info("Evaluation: " + str(acc_val))
 
                 # Add val metrics to mlflow
-                mlflow.log_metric("val_loss", value=sum(val_loss) / val_batches, step=epoch)
                 mlflow.log_metric("val_macro_prec", value=acc_val["macroPrec"], step=epoch)
                 mlflow.log_metric("val_micro_prec", value=acc_val["microPrec"], step=epoch)
                 mlflow.log_metric("val_weight_prec", value=acc_val["weightPrec"], step=epoch)
@@ -316,67 +320,8 @@ def main(options, args):
                 mlflow.log_metric("val_subset_acc_best_epoch", value=best_sub_acc_epoch, step=0)
 
                 if scheduler_type == torch.optim.lr_scheduler.ReduceLROnPlateau.__name__:
-                    scheduler.step(sum(val_loss) / val_batches)
+                    scheduler.step(val_losses["total"])
                 else:
                     scheduler.step()
 
                 model.train()
-
-            ###############################################################
-            # Start EMA Evaluation                                            #
-            ###############################################################
-
-            if (epoch % eval_every == 0 or epoch == 1) and options["model_ema"] and options["model_ema_eval"]:
-
-                logging.info("Saving models")
-                model_dir = os.path.join(options["checkpoint_path"], str(epoch))
-                os.makedirs(model_dir, exist_ok=True)
-                torch.save(model_ema.ema.state_dict(), os.path.join(model_dir, "model_ema.pth"))
-
-                val_loss_ema = []
-                val_batches_ema = 0
-                y_true_val_ema = []
-                y_predicted_val_ema = []
-
-                with torch.no_grad():
-                    for image, target in tqdm(val_loader, desc="validating"):
-
-                        image = image.to(device)
-                        target = target.to(device)
-
-                        logits = model_ema.ema(image)
-                        logits = F.interpolate(input=logits, size=(target.shape[-2], target.shape[-1]), mode="bilinear")
-
-                        loss = criterion(logits, target)
-
-                        # Accuracy metrics only on annotated pixels
-                        logits = torch.movedim(logits, (0, 1, 2, 3), (0, 3, 1, 2))
-                        logits = logits.reshape((-1, options["output_channels"]))
-                        target = target.reshape(-1)
-                        mask = target != -1
-                        logits = logits[mask]
-                        target = target[mask]
-
-                        probs = torch.nn.functional.softmax(logits, dim=1).cpu().numpy()
-                        target = target.cpu().numpy()
-
-                        val_batches_ema += target.shape[0]
-                        val_loss_ema.append((loss.data * target.shape[0]).tolist())
-                        y_predicted_val_ema += probs.argmax(1).tolist()
-                        y_true_val_ema += target.tolist()
-
-                    y_predicted_val_ema = np.asarray(y_predicted_val_ema)
-                    y_true_val_ema = np.asarray(y_true_val_ema)
-
-                    ####################################################################
-                    # Save Scores to the .log file and visualize also with tensorboard #
-                    ####################################################################
-
-                    acc_val_ema = Evaluation(y_predicted_val_ema, y_true_val_ema)
-
-                logging.info("\n")
-                logging.info("Evaluating EMA model..")
-                logging.info("val loss was: " + str(sum(val_loss_ema) / val_batches_ema))
-                logging.info("RESULTS AFTER EPOCH " + str(epoch) + ": \n")
-                logging.info("Evaluation: " + str(acc_val_ema))
-        # mlflow.end_run()
