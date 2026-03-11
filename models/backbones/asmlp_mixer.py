@@ -19,7 +19,7 @@ class ASMLPMixer(nn.Module):
         img_sizes=[32],
         patch_sizes=[4],
         hidden_sizes=[512],
-        hidden_c=2048,
+        mlp_ratios=[4],
         num_layers=[8],
         drop_p=0.0,
         act_layer: Dict[str, Any] = dict(type="GELU"),
@@ -34,15 +34,15 @@ class ASMLPMixer(nn.Module):
         self.h_shift_sizes = h_shift_sizes if h_shift_sizes is not None else [1, 0, 0]
         self.v_shift_sizes = v_shift_sizes if v_shift_sizes is not None else [0, 0, 1]
         self.list_dilations = list_dilations if list_dilations else [[1, 1, 2, 2, 3, 3, 4, 4]]
-        for img_size, patch_size, hidden_size, in_channel, layers, dilations in zip(
-            img_sizes, patch_sizes, hidden_sizes, in_channels, num_layers, list_dilations
+        for img_size, patch_size, hidden_size, mlp_ratio, in_channel, layers, dilations in zip(
+            img_sizes, patch_sizes, hidden_sizes, mlp_ratios, in_channels, num_layers, list_dilations
         ):
             mixer_block = MLPMixerBlock(
                 in_channels=in_channel,
                 img_size=img_size,
                 patch_size=patch_size,
                 hidden_size=hidden_size,
-                hidden_c=hidden_c,
+                mlp_ratio=mlp_ratio,
                 num_layers=layers,
                 drop_p=drop_p,
                 act_layer=act_layer,
@@ -70,7 +70,7 @@ class MLPMixerBlock(nn.Module):
         img_size=32,
         patch_size=4,
         hidden_size=512,
-        hidden_c=2048,
+        mlp_ratio=4,
         num_layers=8,
         drop_p=0.0,
         groups: int = 3,
@@ -92,7 +92,6 @@ class MLPMixerBlock(nn.Module):
             Rearrange("b d h w -> b (h w) d"),
         )
         self.mixer_layers = nn.ModuleList()
-        mlp_ratio = hidden_c / hidden_size
         for i in range(num_layers):
             block = ASMLPBlock(
                 in_channels=hidden_size,
@@ -125,7 +124,7 @@ class ASMLPBlock(nn.Module):
         h_shift_sizes: List[int],
         v_shift_sizes: List[int],
         dilation: int = 1,
-        mlp_ratio: float = 4.0,
+        mlp_ratio: int = 4,
         drop_path=0.0,
         act_layer: Dict[str, Any] = dict(type="GELU"),
     ):
