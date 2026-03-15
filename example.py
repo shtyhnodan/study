@@ -1,22 +1,56 @@
-from models.custom.loss import build_combined_loss
+from pathlib import Path
 
-combined_loss=[
-  {
-    "type": "CrossEntropyLoss",
-    "weight": {
-      "type": "Tensor",
-      "value": [30.4733, 31.3520, 30.4733, 32.3243, 26.9870,  5.1454,  3.1206,  4.7128,
-        33.1559,  7.2959,  8.6952, 23.7037, 26.0265, 31.9836, 25.7302],
-    },
-    "ignore_index": -1,
-    "reduction": "mean",
-  },
-  {
-    "type": "DiceLoss",
-    "smooth": 1e-6,
-    "ignore_index": -1
-  }
-]
-combined_loss_weights={"CrossEntropyLoss": 0.5, "DiceLoss": 0.5}
+import torch
+import torch.nn as nn
 
-build_combined_loss(combined_loss, combined_loss_weights)
+from models.custom.norm.tnorm import AdaptiveBatchNorm2d
+from models.registry import MODELS
+
+MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
+
+
+def run_batch_norm(input_data: torch.Tensor):
+    bn = nn.BatchNorm2d(num_features=3, affine=True)
+
+    with torch.no_grad():
+        bn.weight.fill_(2.0)
+        bn.bias.fill_(10.0)
+
+    output = bn(input_data)
+
+    loss = output.sum()
+    loss.backward()
+
+    print("Параметры слоя:")
+    print(f"Gamma (weight): {bn.weight.data}")
+    print(f"Beta (bias):   {bn.bias.data}")
+
+    print("\nГрадиенты (вычислены во время backward):")
+    print(f"Градиент для Gamma: {bn.weight.grad}")
+    print(f"Градиент для Beta:  {bn.bias.grad}")
+
+
+def run_tnorm(input_data: torch.Tensor):
+    tn = AdaptiveBatchNorm2d(num_features=3)
+    with torch.no_grad():
+        tn.weight_1.fill_(2.0)
+        tn.weight_2.fill_(0.2)
+        tn.bias.fill_(10.0)
+    output = tn(input_data)
+    loss = output.sum()
+    loss.backward()
+    print("Параметры слоя:")
+    print(f"Gamma (weight_1): {tn.weight_1.data}")
+    print(f"Gamma (weight_2): {tn.weight_2.data}")
+    print(f"Beta (bias):   {tn.bias.data}")
+
+    print("\nГрадиенты (вычислены во время backward):")
+    print(f"Градиент для Gamma-1: {tn.weight_1.grad}")
+    print(f"Градиент для Gamma-2: {tn.weight_2.grad}")
+    print(f"Градиент для Beta:  {tn.bias.grad}")
+
+
+if __name__ == "__main__":
+    input_data = torch.randn([1, 3, 2, 2], requires_grad=True)
+    run_batch_norm(input_data)
+    run_tnorm(input_data)

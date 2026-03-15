@@ -1,6 +1,6 @@
-from torch import nn
-from typing import List, Union, Optional, Dict, Tuple
-from torch import Tensor
+from typing import Dict, List, Optional, Tuple, Union
+
+from torch import Tensor, nn
 
 
 class CombinedLoss(nn.Module):

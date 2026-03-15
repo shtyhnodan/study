@@ -18,13 +18,14 @@ from models.configs.fabric import ModelConfigFabric
 sys.path.append(up(os.path.abspath(__file__)))
 import json
 from pathlib import Path
+from typing import Any, Dict
 
 from dataset.mados_numpy import MADOSNumpy as MADOS
 from dataset.mados_numpy import bands_mean, bands_std
 from models.encoder_decoder import EncoderDecoder
 from models.registry import MODELS
 from utils.assets import labels
-from utils.metrics import Evaluation, confusion_matrix
+from utils.metrics import confusion_matrix, evaluation
 from utils.model_params import update_model_cfg
 from utils.seed_manager import SeedManager
 
@@ -42,6 +43,15 @@ logging.info("*" * 10)
 
 def get_band(path):
     return int(path.split("_")[-2])
+
+
+def _show_trelu_params(checkpoint: Dict[str, Any]):
+    mask = list(filter(lambda k: k.endswith("r1") or k.endswith("r2"), checkpoint.keys()))
+    for key in mask:
+        logging.info(f"{key}: {checkpoint[key].item()}")
+    logging.info(f"Avg 'r1': {sum(checkpoint[k].item() for k in mask if k.endswith('r1')) / (len(mask) / 2)}")
+    logging.info(f"Avg 'r2': {sum(checkpoint[k].item() for k in mask if k.endswith('r2')) / (len(mask) / 2)}")
+    exit()
 
 
 def main(options):
@@ -102,6 +112,7 @@ def main(options):
         logging.info("Loading model files from folder: %s" % model_file)
 
         checkpoint = torch.load(model_file, map_location=device)
+        _show_trelu_params(checkpoint)
         checkpoint = {
             k.replace("decoder", "decode_head"): v
             for k, v in checkpoint.items()
@@ -152,7 +163,7 @@ def main(options):
         ####################################################################
         # Save Scores to the .log file                                     #
         ####################################################################
-        acc = Evaluation(y_predicted, y_true)
+        acc = evaluation(y_predicted, y_true)
         logging.info("\n")
         logging.info("STATISTICS: \n")
         logging.info("Evaluation: " + str(acc))

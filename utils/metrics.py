@@ -1,3 +1,7 @@
+from dataclasses import dataclass
+from ftplib import MSG_OOB
+from typing import Dict
+
 import numpy as np
 import pandas as pd
 import sklearn.metrics as metr
@@ -12,12 +16,28 @@ from sklearn.metrics import (
     recall_score,
 )
 
+
+@dataclass(frozen=True)
+class Metrics:
+    VAL_MACRO_PREC: str = "val_macro_prec"
+    VAL_MICRO_PREC: str = "val_micro_prec"
+    VAL_WEIGHT_PREC: str = "val_weight_prec"
+    VAL_MACRO_REC: str = "val_macro_rec"
+    VAL_MICRO_REC: str = "val_micro_rec"
+    VAL_WEIGHT_REC: str = "val_weight_rec"
+    VAL_MACRO_F1: str = "val_macro_f1"
+    VAL_MICRO_F1: str = "val_micro_f1"
+    VAL_WEIGHT_F1: str = "val_weight_f1"
+    VAL_SUBSET_ACC: str = "val_subset_acc"
+    VAL_MACRO_IOU: str = "val_macro_iou"
+
+
 pd.set_option("display.max_rows", None)
 pd.set_option("display.max_columns", None)
 
 
 # Evaluation for Pixel-level semantic segmentation
-def Evaluation(y_predicted, y_true):
+def evaluation(y_predicted, y_true) -> Dict[str, float]:
 
     micro_prec = precision_score(y_true, y_predicted, average="micro")
     macro_prec = precision_score(y_true, y_predicted, average="macro")
@@ -36,17 +56,17 @@ def Evaluation(y_predicted, y_true):
     iou_acc = jaccard_score(y_true, y_predicted, average="macro")
 
     info = {
-        "macroPrec": macro_prec,
-        "microPrec": micro_prec,
-        "weightPrec": weight_prec,
-        "macroRec": macro_rec,
-        "microRec": micro_rec,
-        "weightRec": weight_rec,
-        "macroF1": macro_f1,
-        "microF1": micro_f1,
-        "weightF1": weight_f1,
-        "subsetAcc": subset_acc,
-        "IoU": iou_acc,
+        Metrics.VAL_MACRO_PREC: macro_prec,
+        Metrics.VAL_MICRO_PREC: micro_prec,
+        Metrics.VAL_WEIGHT_PREC: weight_prec,
+        Metrics.VAL_MACRO_REC: macro_rec,
+        Metrics.VAL_MICRO_REC: micro_rec,
+        Metrics.VAL_WEIGHT_REC: weight_rec,
+        Metrics.VAL_MACRO_F1: macro_f1,
+        Metrics.VAL_MICRO_F1: micro_f1,
+        Metrics.VAL_WEIGHT_F1: weight_f1,
+        Metrics.VAL_SUBSET_ACC: subset_acc,
+        Metrics.VAL_MACRO_IOU: iou_acc,
     }
 
     return info
@@ -167,11 +187,3 @@ def confusion_matrix(y_gt, y_pred, labels, percentage=False):
     df.index = first_col
 
     return df
-
-
-def print_confusion_matrix_ML(confusion_matrix, class_label, ind_names, col_names):
-
-    df_cm = pd.DataFrame(confusion_matrix, index=ind_names, columns=col_names)
-
-    df_cm.index.name = class_label
-    return df_cm

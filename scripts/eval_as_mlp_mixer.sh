@@ -1,7 +1,32 @@
 #!/usr/bin/env sh
-config_name="as-mlpmixer-hamhead-with-trelu"
-model_path="/data/Development/My/my_mados/mlruns/0/0b0f595ea78d46098b4680d3b7659d9f/artifacts/models/model.pth"
-model_params='{"backbone": {"act_layer": {"type": "TReLU", "r1": 1.0, "r2": 0.01}, "hidden_c": 128, "num_layers": [3, 4, 6, 3], "list_dilations": [[1,1,1], [1,1,1,1], [1,1,1,1,1,1], [1,1,1]]}}'
+config_name="as-mlpmixer-hamhead"
+model_path="/data/Development/My/my_mados/mlruns/0/1697626f422d454f808480fe9aa5a81c/artifacts/models/model-best-oa.pth"
+model_params='{
+  "backbone": {
+    "img_sizes": [240, 60, 30, 15],
+    "patch_sizes": [4, 2, 2, 2],
+    "act_layer": {
+      "type": "TReLU",
+      "r1": 1.0,
+      "r2": 0.01
+    },
+    "mlp_ratios": [8, 8, 4, 4],
+    "num_layers": [3, 3, 5, 2],
+    "list_dilations": [
+      [1, 1, 1],
+      [1, 1, 1],
+      [1, 1, 1, 1, 1],
+      [1, 1]
+    ]
+  },
+  "decode_head": {
+    "act_cfg": {
+      "type": "TReLU",
+      "r1": 1.0,
+      "r2": 0.01
+    }
+  }
+}'
 split="test"
 
 uv run python eval.py \

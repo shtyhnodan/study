@@ -8,6 +8,7 @@ from einops.layers.torch import Rearrange
 from timm.layers import DropPath
 
 from models.custom.activations import build_act_layer
+from models.custom.norm.fabric import NormFabric
 from models.registry import MODELS
 
 
@@ -22,6 +23,7 @@ class ASMLPMixer(nn.Module):
         mlp_ratios=[4],
         num_layers=[8],
         drop_p=0.0,
+        norm_cfg: Dict[str, Any] = dict(type="GN", requires_grad=True),
         act_layer: Dict[str, Any] = dict(type="GELU"),
         groups: int = 3,
         h_shift_sizes: List[int] = None,
@@ -45,6 +47,7 @@ class ASMLPMixer(nn.Module):
                 mlp_ratio=mlp_ratio,
                 num_layers=layers,
                 drop_p=drop_p,
+                norm_cfg=norm_cfg,
                 act_layer=act_layer,
                 groups=groups,
                 h_shift_sizes=h_shift_sizes,
@@ -74,6 +77,7 @@ class MLPMixerBlock(nn.Module):
         num_layers=8,
         drop_p=0.0,
         groups: int = 3,
+        norm_cfg: Dict[str, Any] = dict(type="GN", requires_grad=True),
         act_layer: Dict[str, Any] = dict(type="GELU"),
         h_shift_sizes: List[int] = None,
         v_shift_sizes: List[int] = None,
@@ -103,9 +107,11 @@ class MLPMixerBlock(nn.Module):
                 mlp_ratio=mlp_ratio,
                 drop_path=drop_p * (i / (num_layers - 1)) if drop_p > 0 else 0.0,
                 act_layer=act_layer,
+                norm_cfg=norm_cfg,
             )
             self.mixer_layers.append(block)
         self.ln = nn.LayerNorm(hidden_size)
+        # self.ln = NormFabric.build_norm_layer(cfg=norm_cfg, num_features=hidden_size)
 
     def forward(self, x):
         out = self.patch_emb(x)
@@ -126,12 +132,14 @@ class ASMLPBlock(nn.Module):
         dilation: int = 1,
         mlp_ratio: int = 4,
         drop_path=0.0,
+        norm_cfg: Dict[str, Any] = dict(type="GN", requires_grad=True),
         act_layer: Dict[str, Any] = dict(type="GELU"),
     ):
         super(ASMLPBlock, self).__init__()
         self.num_patches = num_patches
         self.height = self.width = int(sqrt(num_patches))
-        self.norm1 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
+        # self.norm1 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
+        self.norm1 = NormFabric.build_norm_layer(cfg=norm_cfg, num_features=in_channels)
         self.axial_shift = AxialShift(
             in_channels=in_channels,
             groups=groups,
@@ -139,8 +147,10 @@ class ASMLPBlock(nn.Module):
             v_shift_sizes=v_shift_sizes,
             dilation=dilation,
             act_layer=act_layer,
+            norm_cfg=norm_cfg,
         )
-        self.norm2 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
+        # self.norm2 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
+        self.norm2 = NormFabric.build_norm_layer(cfg=norm_cfg, num_features=in_channels)
         hidden_dim = int(in_channels * mlp_ratio)
         self.mlp = nn.Sequential(
             nn.Conv2d(in_channels=in_channels, out_channels=hidden_dim, kernel_size=1, stride=1),
@@ -175,6 +185,7 @@ class AxialShift(nn.Module):
         h_shift_sizes: List[int],
         v_shift_sizes: List[int],
         dilation: int = 1,
+        norm_cfg: Dict[str, Any] = dict(type="GN", requires_grad=True),
         act_layer: Dict[str, Any] = dict(type="GELU"),
     ):
         """
@@ -194,8 +205,10 @@ class AxialShift(nn.Module):
         self.act1 = build_act_layer(act_layer)
         self.act2_1 = build_act_layer(act_layer)
         self.act2_2 = build_act_layer(act_layer)
-        self.norm1 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
-        self.norm2 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
+        # self.norm1 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
+        self.norm1 = NormFabric.build_norm_layer(cfg=norm_cfg, num_features=in_channels)
+        # self.norm2 = nn.GroupNorm(num_groups=1, num_channels=in_channels)
+        self.norm2 = NormFabric.build_norm_layer(cfg=norm_cfg, num_features=in_channels)
 
     @staticmethod
     def _group_size(dim: int, groups: int) -> List[int]:

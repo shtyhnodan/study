@@ -10,7 +10,7 @@ from models.registry import MODELS
 
 if __name__ == "__main__":
     MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
-    model = EncoderDecoder(cfg=ModelConfigFabric.create(name=ConfigName.AS_MLP_MIXER_HAM_HEAD_WITH_TRELU))
+    model = EncoderDecoder(cfg=ModelConfigFabric.create(name=ConfigName.AS_MLP_MIXER_HAM_HEAD))
     device_name = "cpu"
     device = torch.device(device_name)
     model.backbone.to(device)

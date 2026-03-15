@@ -19,14 +19,15 @@ model = dict(
             [1, 1, 1, 1, 1],  # for 5 layers
             [1, 1],  # for 2 layers
         ],
+        norm_cfg=dict(type="SyncBN", requires_grad=True),
         act_layer=dict(type="GELU"),
     ),
     decode_head=dict(
         type="LightHamHead",
         in_channels=[32, 64, 128, 256],
         in_index=[0, 1, 2, 3],
-        channels=512,
-        ham_channels=512,
+        channels=256,
+        ham_channels=256,
         ham_kwargs=dict(MD_R=16),
         dropout_ratio=0.1,
         num_classes=15,

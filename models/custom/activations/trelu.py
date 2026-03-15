@@ -1,3 +1,4 @@
+import torch
 from torch import Tensor, nn, tensor
 
 
@@ -8,6 +9,7 @@ class TReLU(nn.Module):
         self.r2 = nn.Parameter(tensor(r2))
 
     def forward(self, input: Tensor) -> Tensor:
-        r1_mask = (input >= 0).type_as(input)
-        r2_mask = 1 - r1_mask
+        with torch.no_grad():
+            r1_mask = (input >= 0).type_as(input)
+            r2_mask = 1 - r1_mask
         return input * (self.r1 * r1_mask + self.r2 * r2_mask)

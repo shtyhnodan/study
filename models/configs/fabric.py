@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Any, Dict
 
-from .asmlpmixer_hamhead import model as asmlpmixer_hamhead_model_with_trelu
+from .asmlpmixer_hamhead import model as asmlpmixer_hamhead_model
 from .mlpmixer_hamhead import model as mlpmixer_hamhead_model
 from .original import model as original_model
 from .original_with_trelu import model as original_with_trelu_model
@@ -12,7 +12,7 @@ class ConfigName:
     ORIGINAL = "original"
     ORIGINAL_WITH_TRELU = "original-with-trelu"
     MLP_MIXER_HAM_HEAD = "mlpmixer-hamhead"
-    AS_MLP_MIXER_HAM_HEAD_WITH_TRELU = "as-mlpmixer-hamhead-with-trelu"
+    AS_MLP_MIXER_HAM_HEAD = "as-mlpmixer-hamhead"
 
 
 class ModelConfigFabric:
@@ -20,7 +20,7 @@ class ModelConfigFabric:
         ConfigName.ORIGINAL: original_model,
         ConfigName.ORIGINAL_WITH_TRELU: original_with_trelu_model,
         ConfigName.MLP_MIXER_HAM_HEAD: mlpmixer_hamhead_model,
-        ConfigName.AS_MLP_MIXER_HAM_HEAD_WITH_TRELU: asmlpmixer_hamhead_model_with_trelu,
+        ConfigName.AS_MLP_MIXER_HAM_HEAD: asmlpmixer_hamhead_model,
     }
 
     @staticmethod

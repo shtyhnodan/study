@@ -26,7 +26,7 @@ if __name__ == "__main__":
     # Unet model path
     parser.add_argument(
         "--model_path",
-        default="/data/Development/My/mados/marinext/trained_models/marinext_trelu_full_funny_params/105/",
+        default="/data/Development/My/my_mados/mlruns/0/5230519aa6ef4520ba1130031e0c1f62/artifacts/models/model-best-oa.pth",
         help="Path to pytorch model",
     )
     parser.add_argument(

@@ -4,11 +4,12 @@
 # +-----------------------------------------------------------------------------------------+
 epochs=120
 batch=8
-config_name="as-mlpmixer-hamhead-with-trelu"
+config_name="as-mlpmixer-hamhead"
 # Optimizer decay
-decay=1e-4
+decay=0
 # Learning rate scheduler
-lr_scheduler='{"type": "CosineAnnealingLR", "T_max": 120, "eta_min": 1e-6, "last_epoch": -1}'
+#lr_scheduler='{"type": "CosineAnnealingLR", "T_max": 120, "eta_min": 1e-6, "last_epoch": -1}'
+lr_scheduler='{"type": "ReduceLROnPlateau", "mode": "min", "factor": 0.7, "patience": 5}'
 # Loss
 combined_loss='[
   {
@@ -33,218 +34,79 @@ combined_loss_weights='{"CrossEntropyLoss": 0.5, "DiceLoss": 0.5}'
 # +-----------------------------------------------------------------------------------------+
 list_run_name=()
 list_model_params=()
-# +-------------------------------------Experiment #4---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-4")
+# +-------------------------------------Experiment #10--------------------------------------+
+list_run_name+=("as-mlpmixer-ex-16")
 list_model_params+=('{
   "backbone": {
-    "img_sizes": [240, 60, 30, 15],
-    "patch_sizes": [4, 2, 2, 2],
-    "act_layer": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
-    },
-    "hidden_c": 128,
-    "num_layers": [3, 4, 6, 3],
-    "list_dilations": [
-      [1, 1, 1],
-      [1, 1, 1, 1],
-      [1, 1, 1, 1, 1, 1],
-      [1, 1, 1]
-    ]
-  },
-  "decode_head": {
-    "act_cfg": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
-    }
-  }
-}')
-# +-------------------------------------Experiment #5---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-5")
-list_model_params+=(
-  '{
-    "backbone": {
-      "img_sizes": [240, 60, 30, 15],
-      "patch_sizes": [4, 2, 2, 2],
-      "act_layer": {
-        "type": "GELU"
-      },
-      "hidden_c": 128,
-      "num_layers": [3, 4, 6, 3],
-      "list_dilations": [
-        [1,1,1],
-        [1,1,1,1],
-        [1,1,1,1,1,1],
-        [1,1,1]
-      ]
-    },
-    "decode_head": {
-      "act_cfg": {
-        "type": "GELU"
-      }
-    }
-  }')
-  # +-------------------------------------Experiment #6---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-6")
-list_model_params+=('{
-  "backbone": {
-    "img_sizes": [240, 60, 30, 15],
-    "patch_sizes": [4, 2, 2, 2],
-    "act_layer": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
-    },
-    "hidden_c": 128,
-    "num_layers": [3, 4, 6, 3],
     "list_dilations": [
       [1, 1, 2],
-      [1, 1, 2, 2],
-      [1, 1, 2, 2, 3, 3],
-      [1, 1, 2]
-    ]
-  },
-  "decode_head": {
-    "act_cfg": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
-    }
-  }
-}')
-# +-------------------------------------Experiment #7---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-7")
-list_model_params+=(
-  '{
-    "backbone": {
-      "img_sizes": [240, 60, 30, 15],
-      "patch_sizes": [4, 2, 2, 2],
-      "act_layer": {
-        "type": "GELU"
-      },
-      "hidden_c": 128,
-      "num_layers": [3, 4, 6, 3],
-      "list_dilations": [
-        [1, 1, 2],
-        [1, 1, 2, 2],
-        [1, 1, 2, 2, 3, 3],
-        [1, 1, 2]
-      ]
-    },
-    "decode_head": {
-      "act_cfg": {
-        "type": "GELU"
-      }
-    }
-  }')
-    # +-------------------------------------Experiment #8---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-8")
-list_model_params+=('{
-  "backbone": {
-    "img_sizes": [240, 60, 30, 15],
-    "patch_sizes": [4, 2, 2, 2],
+      [1, 1, 2],
+      [1, 1, 2, 2, 3],
+      [1, 1]
+    ],
     "act_layer": {
       "type": "TReLU",
       "r1": 1.0,
       "r2": 0.01
     },
-    "hidden_c": 128,
-    "num_layers": [3, 4, 6, 3],
-    "list_dilations": [
-      [1, 2, 3],
-      [1, 2, 3, 4],
-      [1, 2, 3, 4, 5, 6],
-      [1, 2, 3]
-    ]
+    "norm_cfg": {
+      "type": "AdaptiveBatchNorm2d"
+    }
   },
   "decode_head": {
     "act_cfg": {
       "type": "TReLU",
       "r1": 1.0,
       "r2": 0.01
+    },
+    "norm_cfg": {
+      "type": "AdaptiveBatchNorm2d"
     }
   }
 }')
-# +-------------------------------------Experiment #9---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-9")
-list_model_params+=(
-  '{
-    "backbone": {
-      "img_sizes": [240, 60, 30, 15],
-      "patch_sizes": [4, 2, 2, 2],
-      "act_layer": {
-        "type": "GELU"
-      },
-      "hidden_c": 128,
-      "num_layers": [3, 4, 6, 3],
-      "list_dilations": [
-        [1, 2, 3],
-        [1, 2, 3, 4],
-        [1, 2, 3, 4, 5, 6],
-        [1, 2, 3]
-      ]
-    },
-    "decode_head": {
-      "act_cfg": {
-        "type": "GELU"
-      }
-    }
-  }')
-# +-------------------------------------Experiment #10---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-10")
-list_model_params+=('{
-  "backbone": {
-    "img_sizes": [240, 60, 30, 15],
-    "patch_sizes": [4, 2, 2, 2],
-    "act_layer": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
-    },
-    "hidden_c": 128,
-    "num_layers": [3, 4, 6, 3],
-    "list_dilations": [
-      [1, 1, 2, 2, 3, 3],
-      [1, 1, 2, 2, 3, 3],
-      [1, 1, 2, 2, 3, 3],
-      [1, 1, 2, 2, 3, 3],
-    ]
-  },
-  "decode_head": {
-    "act_cfg": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
-    }
-  }
-}')
-# +-------------------------------------Experiment #11---------------------------------------+
-list_run_name+=("as-mlpmixer-ex-11")
-list_model_params+=(
-  '{
-    "backbone": {
-      "img_sizes": [240, 60, 30, 15],
-      "patch_sizes": [4, 2, 2, 2],
-      "act_layer": {
-        "type": "GELU"
-      },
-      "hidden_c": 128,
-      "num_layers": [3, 4, 6, 3],
-      "list_dilations": [
-        [1, 1, 2, 2, 3, 3],
-        [1, 1, 2, 2, 3, 3],
-        [1, 1, 2, 2, 3, 3],
-        [1, 1, 2, 2, 3, 3],
-      ]
-    },
-    "decode_head": {
-      "act_cfg": {
-        "type": "GELU"
-      }
-    }
-  }')
+#list_run_name+=("marinext-ex-17-demo")
+#list_model_params+=('{
+#  "backbone": {
+#    "act_layer": {
+#      "type": "TReLU",
+#      "r1": 0.92,
+#      "r2": -0.01
+#    },
+#    "mlp_ratios": [8, 8, 4, 4]
+#  },
+#  "decode_head": {
+#    "act_cfg": {
+#      "type": "TReLU",
+#      "r1": 0.9,
+#      "r2": 0.15
+#    }
+#  }
+#}')
+## +-------------------------------------Experiment #11---------------------------------------+
+#list_run_name+=("as-mlpmixer-ex-13")
+#list_model_params+=(
+#  '{
+#    "backbone": {
+#      "img_sizes": [240, 60, 30, 15],
+#      "patch_sizes": [4, 2, 2, 2],
+#      "act_layer": {
+#        "type": "GELU"
+#      },
+#      "mlp_ratios": [8, 8, 4, 4],
+#      "num_layers": [3, 3, 5, 2],
+#      "list_dilations": [
+#        [1, 1, 1],
+#        [1, 1, 1],
+#        [1, 1, 1, 1, 1],
+#        [1, 1]
+#      ]
+#    },
+#    "decode_head": {
+#      "act_cfg": {
+#        "type": "GELU"
+#      }
+#    }
+#  }')
 # +-----------------------------------------------------------------------------------------+
 # +-------------------------------------Run code--------------------------------------------+
 # +-----------------------------------------------------------------------------------------+

@@ -3,6 +3,7 @@ import logging
 import os
 import random
 import tempfile
+from dataclasses import fields
 from os.path import dirname as up
 from pathlib import Path
 from time import time
@@ -15,17 +16,14 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from dataset.mados_numpy import MADOSNumpy as MADOS
-from dataset.mados_numpy import class_distr, gen_weights
 from models.configs.fabric import ModelConfigFabric
-from models.custom.loss import CombinedLoss, DiceLoss
+from models.custom.loss import build_combined_loss
 from models.encoder_decoder import EncoderDecoder
 from models.registry import MODELS
-from utils.assets import cosine_scheduler
-from utils.metrics import Evaluation
-from utils.model_params import update_model_cfg
+from utils.metrics import Metrics, evaluation
+from utils.model_params import mlflow_log_model_params, update_model_cfg
 from utils.seed_manager import SeedManager
 from utils.vscp import VSCP_torch
-from models.custom.loss import build_combined_loss
 
 MODELS.discover(start_path=Path(__file__).parent / "models", package_name="models")
 mlflow.set_tracking_uri("file:./mlruns")
@@ -81,7 +79,8 @@ def main(options, args):
         cfg = update_model_cfg(cfg=cfg, new_info=new_model_params)
 
     # Log params by options
-    mlflow.log_params(params=cfg)
+    mlflow_log_model_params(model_params=cfg)
+    del options["model_params"]
 
     model = EncoderDecoder(cfg=cfg)
     model.to(device)
@@ -156,7 +155,8 @@ def main(options, args):
         mlflow.create_experiment(options["experiment_name"])
     mlflow.log_params(options)
 
-    best_sub_acc, best_sub_acc_epoch = 0.0, 0
+    best_sub_acc_epoch = 0
+    best_metrics = {key: 0.0 for key in [getattr(Metrics, field.name) for field in fields(Metrics)]}
 
     # Write model-graph to Tensorboard
     mlflow.set_tag("mlflow.runName", options["run_name"])
@@ -167,24 +167,16 @@ def main(options, args):
         ###############################################################
         model.train()
         for epoch in range(start, epochs + 1):
-
             training_loss = {"total": 0}
             training_batches = 0
-
-            i_board = 0
-            for it, (image, target) in enumerate(tqdm(train_loader, desc="training")):
-
-                it = len(train_loader) * (epoch - 1) + it  # global training iteration
-
+            for image, target in tqdm(train_loader, desc="training"):
                 image = image.to(device)
                 target = target.long().to(device)
                 seed_manager.set_all_seeds(log_seed_status=False)
-
                 if options["vscp"]:
                     image_augmented, target_augmented = VSCP_torch(image=image, target=target)
                     image = torch.cat([image, image_augmented])
                     target = torch.cat([target, target_augmented])
-
                 optimizer.zero_grad()
                 logits = F.interpolate(input=model(image), size=image.size()[2:4], mode="bilinear")
                 try:
@@ -195,6 +187,7 @@ def main(options, args):
                     torch.use_deterministic_algorithms(True)
 
                 total_losses.backward()
+                optimizer.step()
 
                 current_batch_size = target.shape[0]
                 training_batches += current_batch_size
@@ -208,17 +201,10 @@ def main(options, args):
                 if options["clip_grad"] is not None:
                     torch.nn.utils.clip_grad_norm_(model.parameters(), options["clip_grad"])
 
-                optimizer.step()
-
-                # Write running loss
-                i_board += 1
-
             for k, v in training_loss.items():
                 training_loss[k] = v / training_batches
 
-            logging.info(
-                f"Training losses: {training_loss.items()}"
-            )
+            logging.info(f"Training losses: {training_loss.items()}")
             # Add train metrics to mlflow
             for loss_name, loss_value in training_loss.items():
                 mlflow.log_metric(f"Train {loss_name.lower()}", value=loss_value, step=epoch)
@@ -275,14 +261,15 @@ def main(options, args):
                     y_true_val = np.asarray(y_true_val)
 
                     ####################################################################
-                    # Save Scores to the .log file and visualize also with tensorboard #
+                    # Save Best Metrics & Artifact for Mlflow #
                     ####################################################################
-
-                    acc_val = Evaluation(y_predicted_val, y_true_val)
-                    if acc_val["subsetAcc"] > best_sub_acc:
-                        best_sub_acc = acc_val["subsetAcc"]
+                    acc_val = evaluation(y_predicted_val, y_true_val)
+                    if acc_val[Metrics.VAL_SUBSET_ACC] > best_metrics[Metrics.VAL_SUBSET_ACC]:
+                        for key, value in acc_val.items():
+                            best_metrics[key] = value
                         best_sub_acc_epoch = epoch
-                        logging.info(f"Save model with OA: {best_sub_acc:3f}")
+                        mlflow.log_metric("val_subset_acc_best_epoch", value=epoch, step=0)
+                        logging.info(f"Save model with OA: {best_metrics[Metrics.VAL_SUBSET_ACC]:3f}")
                         with tempfile.TemporaryDirectory() as folder:
                             fixed_path = Path(folder) / "model-best-oa.pth"
                             torch.save(model.state_dict(), fixed_path)
@@ -299,29 +286,19 @@ def main(options, args):
                 logging.info("\n")
                 logging.info("Evaluating model..")
                 logging.info(f"Val losses: {val_losses}")
-                for loss_name, loss_value in val_losses.items():
-                    mlflow.log_metric(f"Val {loss_name.lower()}", value=loss_value, step=epoch)
                 logging.info("RESULTS AFTER EPOCH " + str(epoch) + ": \n")
                 logging.info("Evaluation: " + str(acc_val))
 
                 # Add val metrics to mlflow
-                mlflow.log_metric("val_macro_prec", value=acc_val["macroPrec"], step=epoch)
-                mlflow.log_metric("val_micro_prec", value=acc_val["microPrec"], step=epoch)
-                mlflow.log_metric("val_weight_prec", value=acc_val["weightPrec"], step=epoch)
-                mlflow.log_metric("val_macro_rec", value=acc_val["macroRec"], step=epoch)
-                mlflow.log_metric("val_micro_rec", value=acc_val["microRec"], step=epoch)
-                mlflow.log_metric("val_weight_rec", value=acc_val["weightRec"], step=epoch)
-                mlflow.log_metric("val_macro_f1", value=acc_val["macroF1"], step=epoch)
-                mlflow.log_metric("val_micro_f1", value=acc_val["microF1"], step=epoch)
-                mlflow.log_metric("val_weight_f1", value=acc_val["weightF1"], step=epoch)
-                mlflow.log_metric("val_subset_acc", value=acc_val["subsetAcc"], step=epoch)
-                mlflow.log_metric("val_macro_iou", value=acc_val["IoU"], step=epoch)
-                mlflow.log_metric("val_subset_acc_best", value=best_sub_acc, step=0)
+                for loss_name, loss_value in val_losses.items():
+                    mlflow.log_metric(f"Val {loss_name.lower()}", value=loss_value, step=epoch)
+                mlflow.log_metric("lr", value=scheduler.get_last_lr()[0], step=epoch)
+                mlflow.log_metrics(acc_val, step=epoch)
                 mlflow.log_metric("val_subset_acc_best_epoch", value=best_sub_acc_epoch, step=0)
-
+                for key, value in best_metrics.items():
+                    mlflow.log_metric(f"{key}_best", value=value, step=0)
                 if scheduler_type == torch.optim.lr_scheduler.ReduceLROnPlateau.__name__:
                     scheduler.step(val_losses["total"])
                 else:
                     scheduler.step()
-
                 model.train()

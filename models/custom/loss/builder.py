@@ -1,13 +1,15 @@
+from typing import Any, Dict, List, Optional, Union
+
 import torch
-from models.custom.loss.dice import DiceLoss
+
 from models.custom.loss.combine import CombinedLoss
-from typing import Dict, Any, List, Union, Optional
+from models.custom.loss.dice import DiceLoss
 
 
 def build_combined_loss(
-        losses_cfg: Union[List[Dict[str, Any]], Dict[str, Any]],
-        device: torch.device,
-        weights: Optional[Dict[str, float]] = None,
+    losses_cfg: Union[List[Dict[str, Any]], Dict[str, Any]],
+    device: torch.device,
+    weights: Optional[Dict[str, float]] = None,
 ) -> CombinedLoss:
     """Can process any Arparser default type + Tensor. For tensor type need to set them like this:
     "weight": {"type": "Tensor", "value": torch-autoconversion-value}
