@@ -1,9 +1,10 @@
 from dataclasses import dataclass
-from typing import Dict
+from typing import Callable, Dict
 
 from torch import nn
 
-from models.custom.norm.tnorm import AdaptiveBatchNorm1d, AdaptiveBatchNorm2d
+from models.custom.norm.adaptive_bn import AdaptiveBatchNorm
+from models.custom.norm.adaptive_gn import AdaptiveGroupNorm
 
 
 @dataclass(frozen=True)
@@ -11,8 +12,8 @@ class NormType:
     GN: str = "GN"
     SYNC_BN: str = "SyncBN"
     BATCH_NORM_2D: str = "BatchNorm2d"
-    ADAPTIVE_BATCH_NORM_2D: str = "AdaptiveBatchNorm2d"
-    ADAPTIVE_BATCH_NORM_1D: str = "AdaptiveBatchNorm1d"
+    ADAPTIVE_BATCH_NORM: str = "AdaptiveBatchNorm"
+    ADAPTIVE_GROUP_NORM: str = "AdaptiveGroupNorm"
 
 
 class NormFabric(nn.Module):
@@ -20,8 +21,8 @@ class NormFabric(nn.Module):
         NormType.GN: nn.GroupNorm,
         NormType.SYNC_BN: nn.SyncBatchNorm,
         NormType.BATCH_NORM_2D: nn.BatchNorm2d,
-        NormType.ADAPTIVE_BATCH_NORM_2D: AdaptiveBatchNorm2d,
-        NormType.ADAPTIVE_BATCH_NORM_1D: AdaptiveBatchNorm1d,
+        NormType.ADAPTIVE_BATCH_NORM: AdaptiveBatchNorm,
+        NormType.ADAPTIVE_GROUP_NORM: AdaptiveGroupNorm,
     }
 
     @staticmethod
@@ -34,11 +35,11 @@ class NormFabric(nn.Module):
                 f"Layer type {layer_type} is not supported. Supported types: {list(NormFabric._config_map.keys())}"
             )
         if layer_type == NormType.GN:
-            layer_norm = build_gn_layer(num_features=num_features, **cfg_)
-        elif layer_type == NormType.ADAPTIVE_BATCH_NORM_1D:
-            layer_norm = AdaptiveBatchNorm1d(num_features=num_features, **cfg_)
-        elif layer_type == NormType.ADAPTIVE_BATCH_NORM_2D:
-            layer_norm = AdaptiveBatchNorm2d(num_features=num_features, **cfg_)
+            layer_norm = build_gn_layer(num_features=num_features, cls=nn.GroupNorm, **cfg_)
+        elif layer_type == NormType.ADAPTIVE_GROUP_NORM:
+            layer_norm = build_gn_layer(num_features=num_features, cls=AdaptiveGroupNorm, **cfg_)
+        elif layer_type == NormType.ADAPTIVE_BATCH_NORM:
+            layer_norm = AdaptiveBatchNorm(num_features=num_features, **cfg_)
         else:
             layer_norm = NormFabric._config_map[layer_type](num_features, **cfg_)
         if requires_grad:
@@ -47,10 +48,10 @@ class NormFabric(nn.Module):
         return layer_norm
 
 
-def build_gn_layer(num_features: int, num_groups: int = 32, eps: float = 1e-5):
+def build_gn_layer(num_features: int, num_groups: int = 32, eps: float = 1e-5, cls: Callable = nn.GroupNorm):
     """Alternative MMCV GN"""
     if num_features % num_groups != 0:
         print(f"Warning: {num_features} is not divisible by {num_groups}. Setting groups to 1.")
         num_groups = 1
-    gn = nn.GroupNorm(num_groups=num_groups, num_channels=num_features, eps=eps)
+    gn = cls(num_groups=num_groups, num_channels=num_features, eps=eps)
     return gn
