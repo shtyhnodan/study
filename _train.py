@@ -2,7 +2,6 @@ import json
 import logging
 import os
 import random
-import shutil
 import tempfile
 from dataclasses import fields
 from os.path import dirname as up
@@ -297,6 +296,7 @@ def main(options, args):
             for key, value in best_metrics.items():
                 mlflow.log_metric(f"{key}_best", value=value, step=0)
             if scheduler_type == torch.optim.lr_scheduler.ReduceLROnPlateau.__name__:
-                scheduler.step(val_losses["total"])
+                # scheduler.step(val_losses["total"])
+                scheduler.step(acc_val[Metrics.VAL_SUBSET_ACC])
             else:
                 scheduler.step()
