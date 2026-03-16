@@ -175,8 +175,8 @@ class LightHamHead(BaseDecodeHead):
         ham_kwargs (int): kwagrs for Ham.
     """
 
-    def __init__(self, ham_channels=512, ham_kwargs=dict(), **kwargs):
-        super(LightHamHead, self).__init__(input_transform="multiple_select", **kwargs)
+    def __init__(self, ham_channels=512, ham_kwargs=dict(), norm_cfg=dict(type="GN", num_groups=32, requires_grad=True), **kwargs):
+        super(LightHamHead, self).__init__(input_transform="multiple_select", norm_cfg=norm_cfg, **kwargs)
         self.ham_channels = ham_channels
 
         self.squeeze = ConvModule(

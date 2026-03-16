@@ -34,8 +34,70 @@ combined_loss_weights='{"CrossEntropyLoss": 0.5, "DiceLoss": 0.5}'
 # +-----------------------------------------------------------------------------------------+
 list_run_name=()
 list_model_params=()
-# +-------------------------------------Experiment #10--------------------------------------+
-list_run_name+=("as-mlpmixer-ex-16")
+# +-------------------------------------Experiment #16--------------------------------------+
+#list_run_name+=("as-mlpmixer-ex-16")
+#list_model_params+=('{
+#  "backbone": {
+#    "list_dilations": [
+#      [1, 1, 2],
+#      [1, 1, 2],
+#      [1, 1, 2, 2, 3],
+#      [1, 1]
+#    ],
+#    "act_layer": {
+#      "type": "TReLU",
+#      "r1": 1.0,
+#      "r2": 0.01
+#    },
+#    "norm_cfg": {
+#      "type": "AdaptiveBatchNorm2d"
+#    }
+#  },
+#  "decode_head": {
+#    "act_cfg": {
+#      "type": "TReLU",
+#      "r1": 1.0,
+#      "r2": 0.01
+#    },
+#    "norm_cfg": {
+#      "type": "AdaptiveBatchNorm2d"
+#    }
+#  }
+#}')
+### +-------------------------------------Experiment #17---------------------------------------+
+#list_run_name+=("as-mlpmixer-ex-17")
+#list_model_params+=('{
+#  "backbone": {
+#    "list_dilations": [
+#      [1, 1, 2],
+#      [1, 1, 2],
+#      [1, 1, 2, 2, 3],
+#      [1, 1]
+#    ],
+#    "act_layer": {
+#      "type": "TReLU",
+#      "r1": 1.0,
+#      "r2": 0.01
+#    },
+#    "norm_cfg": {
+#      "type": "AdaptiveBatchNorm2d"
+#    }
+#  },
+#  "decode_head": {
+#    "act_cfg": {
+#      "type": "TReLU",
+#      "r1": 1.0,
+#      "r2": 0.01
+#    },
+#    "norm_cfg": {
+#      "type": "GN",
+#      "num_groups": 64,
+#      "requires_grad": true
+#    }
+#  }
+#}')
+# +-------------------------------------Experiment #18--------------------------------------+
+list_run_name+=("as-mlpmixer-ex-18")
 list_model_params+=('{
   "backbone": {
     "list_dilations": [
@@ -45,9 +107,7 @@ list_model_params+=('{
       [1, 1]
     ],
     "act_layer": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
+      "type": "GELU"
     },
     "norm_cfg": {
       "type": "AdaptiveBatchNorm2d"
@@ -55,58 +115,41 @@ list_model_params+=('{
   },
   "decode_head": {
     "act_cfg": {
-      "type": "TReLU",
-      "r1": 1.0,
-      "r2": 0.01
+      "type": "GELU"
     },
     "norm_cfg": {
       "type": "AdaptiveBatchNorm2d"
     }
   }
 }')
-#list_run_name+=("marinext-ex-17-demo")
-#list_model_params+=('{
-#  "backbone": {
-#    "act_layer": {
-#      "type": "TReLU",
-#      "r1": 0.92,
-#      "r2": -0.01
-#    },
-#    "mlp_ratios": [8, 8, 4, 4]
-#  },
-#  "decode_head": {
-#    "act_cfg": {
-#      "type": "TReLU",
-#      "r1": 0.9,
-#      "r2": 0.15
-#    }
-#  }
-#}')
-## +-------------------------------------Experiment #11---------------------------------------+
-#list_run_name+=("as-mlpmixer-ex-13")
-#list_model_params+=(
-#  '{
-#    "backbone": {
-#      "img_sizes": [240, 60, 30, 15],
-#      "patch_sizes": [4, 2, 2, 2],
-#      "act_layer": {
-#        "type": "GELU"
-#      },
-#      "mlp_ratios": [8, 8, 4, 4],
-#      "num_layers": [3, 3, 5, 2],
-#      "list_dilations": [
-#        [1, 1, 1],
-#        [1, 1, 1],
-#        [1, 1, 1, 1, 1],
-#        [1, 1]
-#      ]
-#    },
-#    "decode_head": {
-#      "act_cfg": {
-#        "type": "GELU"
-#      }
-#    }
-#  }')
+## +-------------------------------------Experiment #19---------------------------------------+
+list_run_name+=("as-mlpmixer-ex-19")
+list_model_params+=('{
+  "backbone": {
+    "list_dilations": [
+      [1, 1, 2],
+      [1, 1, 2],
+      [1, 1, 2, 2, 3],
+      [1, 1]
+    ],
+    "act_layer": {
+      "type": "GELU"
+    },
+    "norm_cfg": {
+      "type": "AdaptiveBatchNorm2d"
+    }
+  },
+  "decode_head": {
+    "act_cfg": {
+      "type": "GELU
+    },
+    "norm_cfg": {
+      "type": "GN",
+      "num_groups": 64,
+      "requires_grad": true
+    }
+  }
+}')
 # +-----------------------------------------------------------------------------------------+
 # +-------------------------------------Run code--------------------------------------------+
 # +-----------------------------------------------------------------------------------------+

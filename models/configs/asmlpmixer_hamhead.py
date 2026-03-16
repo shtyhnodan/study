@@ -19,7 +19,6 @@ model = dict(
             [1, 1, 1, 1, 1],  # for 5 layers
             [1, 1],  # for 2 layers
         ],
-        norm_cfg=dict(type="SyncBN", requires_grad=True),
         act_layer=dict(type="GELU"),
     ),
     decode_head=dict(
@@ -31,7 +30,7 @@ model = dict(
         ham_kwargs=dict(MD_R=16),
         dropout_ratio=0.1,
         num_classes=15,
-        norm_cfg=dict(type="GN", num_groups=64, requires_grad=True),
+        # norm_cfg=dict(type="GN", num_groups=64, requires_grad=True),
         align_corners=False,
         act_cfg=dict(type="GELU"),
     ),

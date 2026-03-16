@@ -23,7 +23,7 @@ class ASMLPMixer(nn.Module):
         mlp_ratios=[4],
         num_layers=[8],
         drop_p=0.0,
-        norm_cfg: Dict[str, Any] = dict(type="GN", requires_grad=True),
+        norm_cfg: Dict[str, Any] = dict(type="GN", num_groups=1, requires_grad=True),
         act_layer: Dict[str, Any] = dict(type="GELU"),
         groups: int = 3,
         h_shift_sizes: List[int] = None,

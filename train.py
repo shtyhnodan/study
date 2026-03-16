@@ -54,7 +54,6 @@ if __name__ == "__main__":
         default=os.path.join(up(os.path.abspath(__file__)), "trained_models"),
         help="folder to save checkpoints into (empty = this folder)",
     )
-    parser.add_argument("--eval_every", default=1, type=int, help="How frequently to run evaluation (epochs)")
 
     # misc
     parser.add_argument(
