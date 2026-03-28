@@ -9,7 +9,7 @@ class AdaptiveBatchNorm(nn.Module):
         self,
         num_features: int,
         l1: float = 1.0,
-        l2: float = 0.01,
+        l2: float = 1.0,
         beta: float = 0.0,
         eps: float = 1e-5,
         momentum: float = 0.1,

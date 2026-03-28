@@ -10,7 +10,7 @@ class AdaptiveGroupNorm(nn.Module):
         num_channels: int,
         num_groups: int,
         l1: float = 1.0,
-        l2: float = 0.01,
+        l2: float = 1.0,
         beta: float = 0.0,
         eps: float = 1e-5,
     ):

@@ -8,8 +8,9 @@ config_name="as-mlpmixer-hamhead"
 # Optimizer decay
 decay=0
 # Learning rate scheduler
-#lr_scheduler='{"type": "CosineAnnealingLR", "T_max": 120, "eta_min": 1e-6, "last_epoch": -1}'
-lr_scheduler='{"type": "ReduceLROnPlateau", "mode": "min", "factor": 0.7, "patience": 5}'
+lr_scheduler='{"type": "CosineAnnealingLR", "T_max": 120, "eta_min": 1e-6, "last_epoch": -1}'
+#lr_scheduler='{"type": "ReduceLROnPlateau", "mode": "min", "factor": 0.7, "patience": 5}'
+#lr_scheduler='{"type": "CosineAnnealingWarmRestarts", "T_0": 20, "T_mult": 2, "eta_min": 1e-6, "last_epoch": -1}'
 # Loss
 combined_loss='[
   {
@@ -34,8 +35,8 @@ combined_loss_weights='{"CrossEntropyLoss": 0.5, "DiceLoss": 0.5}'
 # +-----------------------------------------------------------------------------------------+
 list_run_name=()
 list_model_params=()
-# +-------------------------------------Experiment #20--------------------------------------+
-list_run_name+=("as-mlpmixer-ex-20")
+# +-------------------------------------Experiment #31--------------------------------------+
+list_run_name+=("as-mlpmixer-ex-31")
 list_model_params+=('{
   "backbone": {
     "list_dilations": [
@@ -50,8 +51,7 @@ list_model_params+=('{
       "r2": 0.01
     },
     "norm_cfg": {
-      "type": "AdaptiveGroupNorm",
-      "num_groups": 1
+      "type": "AdaptiveBatchNorm"
     }
   },
   "decode_head": {
@@ -61,99 +61,10 @@ list_model_params+=('{
       "r2": 0.01
     },
     "norm_cfg": {
-      "type": "AdaptiveGroupNorm",
-      "num_groups": 64
+      "type": "AdaptiveBatchNorm"
     }
   }
 }')
-### +-------------------------------------Experiment #21---------------------------------------+
-#list_run_name+=("as-mlpmixer-ex-17")
-#list_model_params+=('{
-#  "backbone": {
-#    "list_dilations": [
-#      [1, 1, 2],
-#      [1, 1, 2],
-#      [1, 1, 2, 2, 3],
-#      [1, 1]
-#    ],
-#    "act_layer": {
-#      "type": "TReLU",
-#      "r1": 1.0,
-#      "r2": 0.01
-#    },
-#    "norm_cfg": {
-#      "type": "AdaptiveBatchNorm2d"
-#    }
-#  },
-#  "decode_head": {
-#    "act_cfg": {
-#      "type": "TReLU",
-#      "r1": 1.0,
-#      "r2": 0.01
-#    },
-#    "norm_cfg": {
-#      "type": "GN",
-#      "num_groups": 64,
-#      "requires_grad": true
-#    }
-#  }
-#}')
-# +-------------------------------------Experiment #21--------------------------------------+
-list_run_name+=("as-mlpmixer-ex-21")
-list_model_params+=('{
-  "backbone": {
-    "list_dilations": [
-      [1, 1, 2],
-      [1, 1, 2],
-      [1, 1, 2, 2, 3],
-      [1, 1]
-    ],
-    "act_layer": {
-      "type": "GELU"
-    },
-    "norm_cfg": {
-      "type": "AdaptiveGroupNorm",
-      "num_groups": 64
-    }
-  },
-  "decode_head": {
-    "act_cfg": {
-      "type": "GELU"
-    },
-    "norm_cfg": {
-      "type": "AdaptiveGroupNorm",
-      "num_groups": 64
-    }
-  }
-}')
-### +-------------------------------------Experiment #19---------------------------------------+
-#list_run_name+=("as-mlpmixer-ex-19")
-#list_model_params+=('{
-#  "backbone": {
-#    "list_dilations": [
-#      [1, 1, 2],
-#      [1, 1, 2],
-#      [1, 1, 2, 2, 3],
-#      [1, 1]
-#    ],
-#    "act_layer": {
-#      "type": "GELU"
-#    },
-#    "norm_cfg": {
-#      "type": "AdaptiveBatchNorm2d"
-#    }
-#  },
-#  "decode_head": {
-#    "act_cfg": {
-#      "type": "GELU
-#    },
-#    "norm_cfg": {
-#      "type": "GN",
-#      "num_groups": 64,
-#      "requires_grad": true
-#    }
-#  }
-#}')
 # +-----------------------------------------------------------------------------------------+
 # +-------------------------------------Run code--------------------------------------------+
 # +-----------------------------------------------------------------------------------------+

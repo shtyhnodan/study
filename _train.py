@@ -117,7 +117,6 @@ def main(options, args):
     # Construct Data loader
     dataset_train = MADOS(options["path"], splits_path, "train")
     dataset_val = MADOS(options["path"], splits_path, "test")
-
     train_loader = DataLoader(
         dataset_train,
         batch_size=options["batch"],
@@ -296,7 +295,7 @@ def main(options, args):
             for key, value in best_metrics.items():
                 mlflow.log_metric(f"{key}_best", value=value, step=0)
             if scheduler_type == torch.optim.lr_scheduler.ReduceLROnPlateau.__name__:
-                # scheduler.step(val_losses["total"])
-                scheduler.step(acc_val[Metrics.VAL_SUBSET_ACC])
+                scheduler.step(val_losses["total"])
+                # scheduler.step(acc_val[Metrics.VAL_SUBSET_ACC])
             else:
                 scheduler.step()
