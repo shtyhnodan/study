@@ -1,7 +1,7 @@
 import argparse
 import os
 
-from _evaluation import main, root_path
+from _eval import main, root_path
 from utils.assets import bool_flag
 
 if __name__ == "__main__":
@@ -26,8 +26,8 @@ if __name__ == "__main__":
     # Unet model path
     parser.add_argument(
         "--model_path",
-        default="/data/Development/My/mados/marinext/trained_models/marinext_trelu_full_funny_params/105/",
-        help="Path to Unet pytorch model",
+        default="/data/Development/My/my_mados/mlruns/0/5230519aa6ef4520ba1130031e0c1f62/artifacts/models/model-best-oa.pth",
+        help="Path to pytorch model",
     )
     parser.add_argument(
         "--results_percentage", default=True, type=bool_flag, help="Generate confusion matrix results in percentage?"
@@ -42,21 +42,23 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
-        "--num_workers", default=2, type=int, help="How many cpus for loading data (0 is the main process)"
+        "--num_workers", default=0, type=int, help="How many cpus for loading data (0 is the main process)"
     )
     parser.add_argument("--pin_memory", default=False, type=bool_flag, help="Use pinned memory or not")
     parser.add_argument(
-        "--prefetch_factor", default=2, type=int, help="Number of sample loaded in advance by each worker"
+        "--prefetch_factor", default=None, type=int, help="Number of sample loaded in advance by each worker"
     )
     parser.add_argument(
         "--persistent_workers",
-        default=True,
+        default=False,
         type=bool_flag,
         help="This allows to maintain the workers Dataset instances alive.",
     )
 
     parser.add_argument("--config_name", default="original", type=str, help="Config name")
-    parser.add_argument("--multiprocessing_context", default="spawn", type=str)
+    parser.add_argument("--compile_mode", default=None, type=str, help="Compile model or not")
+    parser.add_argument("--multiprocessing_context", default=None, type=str)
+    parser.add_argument("--model_params", default=None, type=str)
 
     args = parser.parse_args()
     options = vars(args)  # convert to ordinary dict

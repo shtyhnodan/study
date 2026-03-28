@@ -1,7 +1,7 @@
 import argparse
 import os
 
-from _evaluation import main, root_path
+from _eval import main, root_path
 from utils.assets import bool_flag
 
 if __name__ == "__main__":
@@ -42,9 +42,9 @@ if __name__ == "__main__":
     )
 
     parser.add_argument(
-        "--num_workers", default=6, type=int, help="How many cpus for loading data (0 is the main process)"
+        "--num_workers", default=2, type=int, help="How many cpus for loading data (0 is the main process)"
     )
-    parser.add_argument("--pin_memory", default=True, type=bool_flag, help="Use pinned memory or not")
+    parser.add_argument("--pin_memory", default=False, type=bool_flag, help="Use pinned memory or not")
     parser.add_argument(
         "--prefetch_factor", default=2, type=int, help="Number of sample loaded in advance by each worker"
     )
